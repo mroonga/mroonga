@@ -144,13 +144,20 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       "binary_name" => ubuntu_package_name,
       "exact_match" => "true",
       "status" => "Published",
+<<<<<<< HEAD
+=======
+      "order_by_date" => "true",
+>>>>>>> 32d52dcf9 (packages ubuntu: get the latest package version from the Launchpad API)
       "distro_arch_series" =>
         "#{launchpad_api_base_url}/ubuntu/#{code_name}/amd64",
     }
     query = URI.encode_www_form(query_parameters)
     published_binaries_url =
       "#{launchpad_api_base_url}/ubuntu/+archive/primary?#{query}"
+<<<<<<< HEAD
     versions = []
+=======
+>>>>>>> 32d52dcf9 (packages ubuntu: get the latest package version from the Launchpad API)
     max_n_retries = 2
     begin
       published_binaries =
@@ -163,21 +170,13 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       raise if max_n_retries.negative?
       retry
     end
-    published_binaries["entries"].each do |entry|
-      binary_version = entry["binary_package_version"]
-      versions << binary_version if binary_version
-    end
-    if versions.empty?
+    entries = published_binaries["entries"]
+    if entries.empty?
       raise "No version information: <#{package_name}>: <#{code_name}>"
     end
-    # The released version is still published in the Release pocket while
-    # the latest version is published in the Updates or Security pocket.
-    # Note that Gem::Version doesn't accept the epoch such as "1:" in
-    # "1:10.11.14-0ubuntu0.24.04.1". Separate it.
-    version = versions.max_by do |published_version|
-      epoch = published_version[/\A(\d+):/, 1].to_i
-      [epoch, Gem::Version.new(published_version.sub(/\A\d+:/, ""))]
-    end
+    # "order_by_date=true" returns the newest published entry first.
+    # The newest published version is the version that apt installs.
+    version = entries[0]["binary_package_version"]
     @ubuntu_package_versions[cache_key] = version
     version
   end
