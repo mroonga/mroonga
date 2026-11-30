@@ -125,6 +125,9 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
     # "mariadb-10.5" -> "mariadb-server-10.5"
     # "mysql-5.7" -> "mysql-server-5.7"
     ubuntu_package_name = package_name.sub(/-/, "-server-")
+    # "mariadb" -> "mariadb-server"
+    # "mysql" -> "mysql-server"
+    ubuntu_package_name += "-server" unless ubuntu_package_name.include?("-")
     case code_name
     when "jammy"
     else
@@ -132,29 +135,48 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       # New Ubuntu don't include version number in package name.
       ubuntu_package_name = ubuntu_package_name.gsub(/-[\d.]+\z/, "")
     end
-    source_names = [code_name, "#{code_name}-updates"]
-    source_names.each do |source_name|
-      all_packages_url =
-        "https://packages.ubuntu.com/#{source_name}/allpackages?format=txt.gz"
-      n_remained_tries = 3
-      begin
-        URI.open(all_packages_url) do |all_packages|
-          all_packages.each_line do |line|
-            case line
-            when /\A#{Regexp.escape(ubuntu_package_name)} \((.+?)[\s)]/o
-              version = $1
-            end
-          end
+    # Use the Launchpad API instead of packages.ubuntu.com because
+    # packages.ubuntu.com may not be updated yet and may return
+    # an old version that is already replaced in the archive.
+    launchpad_api_base_url = "https://api.launchpad.net/1.0"
+    query_parameters = {
+      "ws.op" => "getPublishedBinaries",
+      "binary_name" => ubuntu_package_name,
+      "exact_match" => "true",
+      "status" => "Published",
+      "distro_arch_series" =>
+        "#{launchpad_api_base_url}/ubuntu/#{code_name}/amd64",
+    }
+    query = query_parameters.map {|key, value| "#{key}=#{value}"}.join("&")
+    published_binaries_url =
+      "#{launchpad_api_base_url}/ubuntu/+archive/primary?#{query}"
+    versions = []
+    max_n_retries = 2
+    begin
+      published_binaries =
+        URI.open(published_binaries_url) do |published_binaries_response|
+          JSON.parse(published_binaries_response.read)
         end
-      rescue OpenURI::HTTPError => error
-        raise if error.io.status[0] != "500"
-        n_remained_tries -= 1
-        raise if n_remained_tries.zero?
-        retry
-      end
+    rescue OpenURI::HTTPError => error
+      raise if error.io.status[0] != "500"
+      max_n_retries -= 1
+      raise if max_n_retries.negative?
+      retry
     end
-    if version.nil?
+    published_binaries["entries"].each do |entry|
+      binary_version = entry["binary_package_version"]
+      versions << binary_version if binary_version
+    end
+    if versions.empty?
       raise "No version information: <#{package_name}>: <#{code_name}>"
+    end
+    # The released version is still published in the Release pocket while
+    # the latest version is published in the Updates or Security pocket.
+    # Note that Gem::Version doesn't accept the epoch such as "1:" in
+    # "1:10.11.14-0ubuntu0.24.04.1". Separate it.
+    version = versions.max_by do |published_version|
+      epoch = published_version[/\A(\d+):/, 1].to_i
+      [epoch, Gem::Version.new(published_version.sub(/\A\d+:/, ""))]
     end
     @ubuntu_package_versions[cache_key] = version
     version
