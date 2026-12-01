@@ -147,7 +147,7 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       "distro_arch_series" =>
         "#{launchpad_api_base_url}/ubuntu/#{code_name}/amd64",
     }
-    query = query_parameters.map {|key, value| "#{key}=#{value}"}.join("&")
+    query = URI.encode_www_form(query_parameters)
     published_binaries_url =
       "#{launchpad_api_base_url}/ubuntu/+archive/primary?#{query}"
     versions = []
