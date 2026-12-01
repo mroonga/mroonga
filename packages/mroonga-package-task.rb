@@ -144,20 +144,13 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       "binary_name" => ubuntu_package_name,
       "exact_match" => "true",
       "status" => "Published",
-<<<<<<< HEAD
-=======
       "order_by_date" => "true",
->>>>>>> 32d52dcf9 (packages ubuntu: get the latest package version from the Launchpad API)
       "distro_arch_series" =>
         "#{launchpad_api_base_url}/ubuntu/#{code_name}/amd64",
     }
     query = URI.encode_www_form(query_parameters)
     published_binaries_url =
       "#{launchpad_api_base_url}/ubuntu/+archive/primary?#{query}"
-<<<<<<< HEAD
-    versions = []
-=======
->>>>>>> 32d52dcf9 (packages ubuntu: get the latest package version from the Launchpad API)
     max_n_retries = 2
     begin
       published_binaries =
