@@ -108,6 +108,9 @@ Documentation for Mroonga
 %doc mysql-community-8.4-mroonga-doc/*
 
 %changelog
+* Wed Dec 02 2026 Horimoto Yasuhiro <horimoto@clear-code.com> - 16.18-1
+- New upstream release.
+
 * Thu Nov 26 2026 Horimoto Yasuhiro <horimoto@clear-code.com> - 16.16-1
 - New upstream release.
 

@@ -108,6 +108,9 @@ rm -rf $RPM_BUILD_ROOT
 %doc mroonga-doc/*
 
 %changelog
+* Wed Dec 02 2026 Horimoto Yasuhiro <horimoto@clear-code.com> - 16.18-1
+- New upstream release.
+
 * Thu Nov 26 2026 Horimoto Yasuhiro <horimoto@clear-code.com> - 16.16-1
 - New upstream release.
 
