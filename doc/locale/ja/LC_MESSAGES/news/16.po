@@ -17,8 +17,8 @@ msgstr ""
 msgid "News - 16 series"
 msgstr "お知らせ - 16系"
 
-msgid "Release 16.16 - 2026-11-26"
-msgstr "16.16リリース - 2026-11-26"
+msgid "Release 16.18 - 2026-12-02"
+msgstr "16.18リリース - 2026-12-02"
 
 msgid "In this release, we do not provide Mroonga packages for Debian trixie for MySQL 8.4 and 9.7. Currently, the Mroonga packages for Debian trixie cannot be installed with MySQL 8.4 and 9.7 due to a dependency issue. For details, refer to https://bugs.mysql.com/bug.php?id=120697. We will provide them again when this issue is resolved upstream."
 msgstr "このリリースでは、MySQL 8.4と9.7向けMroongaのDebian trixieパッケージを提供しません。現在、これらのパッケージは、依存関係の問題でインストールに失敗します。詳細は https://bugs.mysql.com/bug.php?id=120697 を参照してください。アップストリームでこの問題が解決されたら、再度パッケージを提供します。"
@@ -74,8 +74,23 @@ msgstr "[[GH-1274]( https://github.com/mroonga/mroonga/issues/1274 )][tmatenebri
 msgid "In wrapper mode, Mroonga included FULLTEXT keys in the keys that can be used for key read, such as `SELECT COUNT(*)`. In this case, Mroonga passed an invalid key number to the wrapped handler. It could cause an out-of-bounds read and crash the server."
 msgstr "ラッパーモードで、Mroongaは SELECT COUNT(*) などのキー読み込みに使用できるキーにFULLTEXTキーを含めていました。この場合、Mroongaは不正なキー番号をラップ先のハンドラに渡していました。その結果、範囲外読み取りが発生し、サーバーがクラッシュすることがありました。"
 
+msgid "Fixed a bug that `configure` couldn't detect MariaDB 11 or later"
+msgstr "`configure`がMariaDB 11以降を検出できないバグを修正しました"
+
+msgid "[[GH-1283]( https://github.com/mroonga/mroonga/issues/1283 )][Reported by Kazuhiko]"
+msgstr "[[GH-1283]( https://github.com/mroonga/mroonga/issues/1283 )][Kazuhikoさんの報告]"
+
+msgid "`configure` detected MariaDB only by the `10.*` version pattern. So MariaDB 11 or later was treated as MySQL and `-std=gnu++17` wasn't used. This caused a build failure because Mroonga requires C++17 for `std::string_view`."
+msgstr "`configure`はMariaDBを`10.*`のバージョンパターンでのみ検出していました。そのため、MariaDB 11以降はMySQLとして扱われ、`-std=gnu++17`が使われませんでした。Mroongaは`std::string_view`にC++17が必要なため、ビルドに失敗していました。"
+
+msgid "This issue only occurs when using `configure`. We have fixed this issue, but we recommend using CMake instead of GNU Autotools to build Mroonga."
+msgstr "この問題は、`configure`を使うときのみ発生します。この問題を修正しましたが、Mroongaをビルドする際はGNUM Autotoolsではなく、CMakeを使うことをおすすめします。"
+
 msgid "Thanks"
 msgstr "感謝"
+
+msgid "Kazuhiko"
+msgstr "Kazuhikoさん"
 
 msgid "tmatenebris"
 msgstr "tmatenebrisさん"
@@ -259,9 +274,6 @@ msgstr "インデックス参照時に任意のエラーが発生すると、エ
 
 msgid "Jérome Perrin"
 msgstr "Jérome Perrinさん"
-
-msgid "Kazuhiko"
-msgstr "Kazuhikoさん"
 
 msgid "Release 16.08 - 2026-08-04"
 msgstr "16.08リリース - 2026-08-04"
