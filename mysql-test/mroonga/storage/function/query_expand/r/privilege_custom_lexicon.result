@@ -1,0 +1,29 @@
+DROP DATABASE IF EXISTS mroonga;
+CREATE DATABASE mroonga;
+USE mroonga;
+SET NAMES UTF8MB4;
+CREATE TABLE memos (
+content varchar(255)
+);
+CREATE TABLE terms (
+term varchar(64) PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_bin;
+CREATE TABLE secrets (
+id INT PRIMARY KEY,
+title varchar(64) COMMENT 'type "terms"',
+INDEX (title) COMMENT 'table "terms"'
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO secrets VALUES (1, 'secret');
+CREATE USER alice@localhost;
+GRANT SELECT ON mroonga.memos TO alice@localhost;
+GRANT SELECT ON mroonga.terms TO alice@localhost;
+SELECT mroonga_query_expand('terms',
+'_key',
+'_key',
+'secret') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): SELECT command denied: <mroonga>.<secrets>
+DROP USER alice@localhost;
+DROP TABLE secrets;
+DROP TABLE terms;
+DROP DATABASE mroonga;

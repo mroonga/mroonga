@@ -66,6 +66,7 @@ set(MRN_DOC_SOURCES
     reference/udf/mroonga_highlight_html.rst
     reference/udf/mroonga_last_insert_grn_id.rst
     reference/udf/mroonga_normalize.rst
+    reference/udf/mroonga_query_expand.rst
     reference/udf/mroonga_snippet.rst
     reference/udf/mroonga_snippet_html.rst
     tutorial.rst
@@ -167,6 +168,7 @@ set(MRN_DOC_HTML_FILES
     reference/udf/mroonga_highlight_html.html
     reference/udf/mroonga_last_insert_grn_id.html
     reference/udf/mroonga_normalize.html
+    reference/udf/mroonga_query_expand.html
     reference/udf/mroonga_snippet.html
     reference/udf/mroonga_snippet_html.html
     search.html

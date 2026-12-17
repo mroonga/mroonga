@@ -1,0 +1,33 @@
+DROP DATABASE IF EXISTS mroonga;
+CREATE DATABASE mroonga;
+USE mroonga;
+SET NAMES UTF8MB4;
+CREATE TABLE memos (
+content varchar(255)
+);
+SELECT mroonga_command('table_create Synonyms TABLE_NO_KEY');
+mroonga_command('table_create Synonyms TABLE_NO_KEY')
+true
+SELECT mroonga_command('column_create Synonyms term COLUMN_SCALAR ShortText');
+mroonga_command('column_create Synonyms term COLUMN_SCALAR ShortText')
+true
+SELECT mroonga_command('column_create Synonyms synonym COLUMN_SCALAR ShortText');
+mroonga_command('column_create Synonyms synonym COLUMN_SCALAR ShortText')
+true
+SELECT mroonga_command('load',
+'table', 'Synonyms',
+'values', '[["term", "synonym"], ["Rroonga", "Rroonga"], ["Rroonga", "Groonga Ruby"]]');
+mroonga_command('load',
+'table', 'Synonyms',
+'values', '[["term", "synonym"], ["Rroonga", "Rroonga"], ["Rroonga", "Groonga Ruby"]]')
+2
+CREATE USER alice@localhost;
+GRANT SELECT ON mroonga.memos TO alice@localhost;
+SELECT mroonga_query_expand('Synonyms',
+'term',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+query
+Mroonga ((Rroonga) OR (Groonga Ruby)) PGroonga
+DROP USER alice@localhost;
+DROP DATABASE mroonga;

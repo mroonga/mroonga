@@ -1,0 +1,15 @@
+SET NAMES UTF8MB4;
+DROP TABLE IF EXISTS synonyms;
+CREATE TABLE synonyms (
+term varchar(255),
+synonym varchar(255),
+INDEX (term)
+);
+INSERT INTO synonyms VALUES ('Rroonga', 'Rroonga');
+INSERT INTO synonyms VALUES ('Rroonga', 'Groonga Ruby');
+SELECT mroonga_query_expand('nonexistent',
+'term',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): table doesn't exist: <nonexistent>
+DROP TABLE synonyms;
