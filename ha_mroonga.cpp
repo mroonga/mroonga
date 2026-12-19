@@ -13890,8 +13890,7 @@ int ha_mroonga::storage_encode_key_enum(Field* field,
     *size = 1;
     memcpy(buf, &value, *size);
   } else {
-    uint16 value;
-    mrn::value_decoder::decode(&value, key);
+    uint16 value = uint2korr(key);
     *size = 2;
     memcpy(buf, &value, *size);
   }
@@ -14030,18 +14029,20 @@ int ha_mroonga::storage_encode_key(
     break;
   }
   case MYSQL_TYPE_SHORT: {
-    memcpy(buf, ptr, 2);
+    uint16 value = uint2korr(ptr);
+    memcpy(buf, &value, 2);
     *size = 2;
     break;
   }
   case MYSQL_TYPE_INT24: {
-    memcpy(buf, ptr, 3);
-    buf[3] = 0;
+    uint32 value = uint3korr(ptr);
+    memcpy(buf, &value, 4);
     *size = 4;
     break;
   }
   case MYSQL_TYPE_LONG: {
-    memcpy(buf, ptr, 4);
+    uint32 value = uint4korr(ptr);
+    memcpy(buf, &value, 4);
     *size = 4;
     break;
   }
@@ -14049,7 +14050,8 @@ int ha_mroonga::storage_encode_key(
     error = storage_encode_key_timestamp(field, ptr, buf, size);
     break;
   case MYSQL_TYPE_LONGLONG: {
-    memcpy(buf, ptr, 8);
+    uint64 value = uint8korr(ptr);
+    memcpy(buf, &value, 8);
     *size = 8;
     break;
   }
