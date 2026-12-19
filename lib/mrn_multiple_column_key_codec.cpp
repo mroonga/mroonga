@@ -567,7 +567,10 @@ namespace mrn {
                                              uchar* grn_key)
   {
     MRN_DBUG_ENTER_METHOD();
-    mrn_byte_order_host_to_network(grn_key, mysql_key, mysql_key_size);
+    // mysql_key is always little-endian.
+    for (uint i = 0; i < mysql_key_size; i++) {
+      grn_key[i] = mysql_key[mysql_key_size - i - 1];
+    }
     if (is_signed) {
       grn_key[0] ^= 0x80;
     }
@@ -596,7 +599,10 @@ namespace mrn {
     if (is_signed) {
       buffer[0] ^= 0x80;
     }
-    mrn_byte_order_network_to_host(mysql_key, buffer, grn_key_size);
+    // mysql_key is always little-endian.
+    for (uint i = 0; i < grn_key_size; i++) {
+      mysql_key[i] = buffer[grn_key_size - i - 1];
+    }
     DBUG_VOID_RETURN;
   }
 
@@ -669,8 +675,8 @@ namespace mrn {
     int int_value;
     mrn_byte_order_network_to_host(&int_value, grn_key, grn_key_size);
     int max_bit = (grn_key_size * 8 - 1);
-    *((int*)mysql_key) =
-      int_value ^ (((int_value ^ (1 << max_bit)) >> max_bit) | (1 << max_bit));
+    int_value ^= (((int_value ^ (1 << max_bit)) >> max_bit) | (1 << max_bit));
+    int4store(mysql_key, int_value);
     DBUG_VOID_RETURN;
   }
 
@@ -713,7 +719,7 @@ namespace mrn {
     long_long_value =
       long_long_value ^
       (((long_long_value ^ (1LL << max_bit)) >> max_bit) | (1LL << max_bit));
-    memcpy(mysql_key, &long_long_value, sizeof(long_long_value));
+    int8store(mysql_key, long_long_value);
     DBUG_VOID_RETURN;
   }
 
