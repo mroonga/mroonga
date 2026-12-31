@@ -209,7 +209,6 @@ case ${package} in
     mtr_args+=(--mysqld=--loose-plugin-mroonga=ON)
     ;;
 esac
-mtr_args+=(--no-check-testcases)
 mtr_args+=(--parallel=${parallel})
 mtr_args+=(--retry=3)
 mtr_args+=(--suite="${test_suite_names}")

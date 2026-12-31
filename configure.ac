@@ -575,8 +575,6 @@ AC_CONFIG_FILES([
 AC_OUTPUT([
   config.sh
   mrn_version.h
-  mysql-test/mroonga/storage/information_schema/r/plugins.result
-  mysql-test/mroonga/storage/variable/r/version.result
   data/install_mroonga_command.sql
   data/update.sql
 ])

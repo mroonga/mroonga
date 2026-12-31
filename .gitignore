@@ -65,8 +65,6 @@
 /missing
 /mrn_version.h
 /mroonga-*.tar.gz
-/mysql-test/mroonga/storage/information_schema/r/plugins.result
-/mysql-test/mroonga/storage/variable/r/version.result
 /packages/*/*.tar.gz
 /packages/*/apt/build.sh
 /packages/*/apt/env.sh
