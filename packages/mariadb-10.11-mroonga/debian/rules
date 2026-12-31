@@ -6,8 +6,12 @@
 # This has to be exported to make some magic below work.
 export DH_OPTIONS
 
-export MARIADB_VERSION_FULL := $(shell apt-cache show mariadb-server | grep Version | head -n 1 | awk '{print $$2}' | cut -d: -f2)
-export MARIADB_VERSION := $(shell apt-cache show mariadb-server | grep Version | head -n 1 | awk '{print $$2}' | cut -d: -f2 | awk -F '-' '{print $$1}')
+# We use the version in debian/control instead of "apt-cache show"
+# because apt metadata in the build environment may be outdated.
+# The version in debian/control is detected by
+# packages/mroonga-package-task.rb.
+export MARIADB_VERSION_FULL := $(shell sed -n -e 's/^[[:space:]]*mariadb-server [(]= \([^ ,]*\)[)].*$$/\1/p' debian/control | head -n 1 | cut -d: -f2)
+export MARIADB_VERSION := $(shell sed -n -e 's/^[[:space:]]*mariadb-server [(]= \([^ ,]*\)[)].*$$/\1/p' debian/control | head -n 1 | cut -d: -f2 | awk -F '-' '{print $$1}')
 
 %:
 	dh $@ --without autoreconf
