@@ -248,6 +248,22 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
     end
   end
 
+  def docker_build_options(os, architecture)
+    options = super
+    return options unless @mysql_package&.start_with?("mysql-community-")
+    distribution, code_name = os.split("-", 2)
+    case distribution
+    when "debian", "ubuntu"
+      # The Docker image for mysql-community-* includes the MySQL
+      # source and libmysqlclient-dev. We need to rebuild the image
+      # when a new MySQL is released. Docker invalidates the cache
+      # when a value of "ARG" is changed.
+      mysql_version = detect_mysql_version(distribution, code_name)
+      options += ["--build-arg", "MYSQL_VERSION=#{mysql_version}"]
+    end
+    options
+  end
+
   def detect_required_groonga_version
     (top_directory + "required_groonga_version").read.chomp
   end
