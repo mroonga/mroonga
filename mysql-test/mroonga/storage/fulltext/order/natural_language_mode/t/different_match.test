@@ -42,7 +42,8 @@ SELECT * FROM logs;
 SELECT *,       MATCH(host)    AGAINST("host2" IN NATURAL LANGUAGE MODE) AS score
        FROM logs
        WHERE    MATCH(message) AGAINST("Error" IN NATURAL LANGUAGE MODE)
-       ORDER BY MATCH(host)    AGAINST("host2" IN NATURAL LANGUAGE MODE);
+       ORDER BY MATCH(host)    AGAINST("host2" IN NATURAL LANGUAGE MODE),
+                message;
 
 DROP TABLE logs;
 
