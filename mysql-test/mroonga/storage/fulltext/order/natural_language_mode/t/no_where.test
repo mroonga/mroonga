@@ -39,7 +39,8 @@ SELECT * FROM logs;
 
 SELECT *,       MATCH(message) AGAINST("Error" IN NATURAL LANGUAGE MODE) AS score
        FROM logs
-       ORDER BY MATCH(message) AGAINST("Error" IN NATURAL LANGUAGE MODE);
+       ORDER BY MATCH(message) AGAINST("Error" IN NATURAL LANGUAGE MODE),
+                message;
 
 DROP TABLE logs;
 
