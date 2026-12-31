@@ -1,0 +1,17 @@
+DROP TABLE IF EXISTS items;
+SET sql_mode = '';
+CREATE TABLE items (
+id INT PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1);
+INSERT INTO items VALUES (2);
+ALTER TABLE items
+ADD COLUMN user VARCHAR(2) NOT NULL DEFAULT (USER());
+Warnings:
+Warning	1265	Data truncated for column 'user' at row 0
+SELECT * FROM items;
+id	user
+1	ro
+2	ro
+DROP TABLE items;
+SET sql_mode = DEFAULT;
