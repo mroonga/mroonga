@@ -289,7 +289,7 @@ namespace mrn {
                   "field's index are out of key part map: "
                   "%u:%lu: <%s>:<" FIELD_NAME_FORMAT ">",
                   i,
-                  target_key_part_map_,
+                  static_cast<unsigned long>(target_key_part_map_),
                   *(field->table_name),
                   FIELD_NAME_FORMAT_VALUE(field));
           DBUG_RETURN(false);
