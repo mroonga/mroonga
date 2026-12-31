@@ -1,0 +1,46 @@
+DROP DATABASE IF EXISTS mroonga;
+CREATE DATABASE mroonga;
+USE mroonga;
+SET NAMES UTF8MB4;
+SELECT mroonga_command('table_create',
+'name', '#sql-synonyms',
+'flags', 'TABLE_NO_KEY');
+mroonga_command('table_create',
+'name', '#sql-synonyms',
+'flags', 'TABLE_NO_KEY')
+true
+SELECT mroonga_command('column_create',
+'table', '#sql-synonyms',
+'name', 'term',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText');
+mroonga_command('column_create',
+'table', '#sql-synonyms',
+'name', 'term',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText')
+true
+SELECT mroonga_command('column_create',
+'table', '#sql-synonyms',
+'name', 'synonym',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText');
+mroonga_command('column_create',
+'table', '#sql-synonyms',
+'name', 'synonym',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText')
+true
+SELECT mroonga_command('load',
+'table', '#sql-synonyms',
+'values', '[["term", "synonym"], ["Rroonga", "Rroonga"], ["Rroonga", "Groonga Ruby"]]');
+mroonga_command('load',
+'table', '#sql-synonyms',
+'values', '[["term", "synonym"], ["Rroonga", "Rroonga"], ["Rroonga", "Groonga Ruby"]]')
+2
+SELECT mroonga_query_expand('#sql-synonyms',
+'term',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): internal table can't be used: <#sql-synonyms>
+DROP DATABASE mroonga;

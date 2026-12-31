@@ -1,0 +1,25 @@
+DROP DATABASE IF EXISTS mroonga;
+CREATE DATABASE mroonga;
+USE mroonga;
+SET NAMES UTF8MB4;
+CREATE TABLE memos (
+content varchar(255)
+);
+CREATE TABLE synonyms (
+term varchar(255),
+synonym varchar(255),
+INDEX (term)
+);
+INSERT INTO synonyms VALUES ('Rroonga', 'Rroonga');
+INSERT INTO synonyms VALUES ('Rroonga', 'Groonga Ruby');
+CREATE USER alice@localhost;
+GRANT SELECT ON mroonga.memos TO alice@localhost;
+GRANT SELECT ON mroonga.synonyms TO alice@localhost;
+SELECT mroonga_query_expand('synonyms',
+'term',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+query
+Mroonga ((Rroonga) OR (Groonga Ruby)) PGroonga
+DROP USER alice@localhost;
+DROP DATABASE mroonga;

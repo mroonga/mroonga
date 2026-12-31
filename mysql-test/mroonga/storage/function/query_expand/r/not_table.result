@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS synonyms;
+SET NAMES UTF8MB4;
+CREATE TABLE synonyms (
+term varchar(255),
+synonym varchar(255),
+INDEX (term)
+);
+SELECT mroonga_query_expand('synonyms.term',
+'term',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): not a table: <synonyms.term>
+DROP TABLE synonyms;

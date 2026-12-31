@@ -1,0 +1,69 @@
+DROP DATABASE IF EXISTS mroonga;
+CREATE DATABASE mroonga;
+USE mroonga;
+SET NAMES UTF8MB4;
+CREATE TABLE memos (
+content varchar(255)
+);
+CREATE TABLE synonyms (
+term varchar(255) PRIMARY KEY,
+synonym varchar(255)
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO synonyms VALUES ('Rroonga', 'Groonga Ruby');
+SELECT mroonga_command('table_create',
+'name', '#sql-terms',
+'flags', 'TABLE_NO_KEY');
+mroonga_command('table_create',
+'name', '#sql-terms',
+'flags', 'TABLE_NO_KEY')
+true
+SELECT mroonga_command('column_create',
+'table', '#sql-terms',
+'name', 'term',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText');
+mroonga_command('column_create',
+'table', '#sql-terms',
+'name', 'term',
+'flags', 'COLUMN_SCALAR',
+'type', 'ShortText')
+true
+SELECT mroonga_command('column_create',
+'table', 'synonyms',
+'name', 'sql_terms_term',
+'flags', 'COLUMN_INDEX',
+'type', '#sql-terms',
+'source', 'term');
+mroonga_command('column_create',
+'table', 'synonyms',
+'name', 'sql_terms_term',
+'flags', 'COLUMN_INDEX',
+'type', '#sql-terms',
+'source', 'term')
+true
+SELECT mroonga_query_expand('synonyms',
+'_key',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): internal table can't be used: <#sql-terms>
+CREATE USER alice@localhost;
+GRANT SELECT ON mroonga.memos TO alice@localhost;
+SELECT mroonga_query_expand('synonyms',
+'_key',
+'synonym',
+'Mroonga Rroonga PGroonga') AS query;
+ERROR HY000: Can't initialize function 'mroonga_query_expand'; mroonga_query_expand(): SELECT command denied: <mroonga>.<synonyms>
+DROP USER alice@localhost;
+SELECT mroonga_command('column_remove',
+'table', 'synonyms',
+'name', 'sql_terms_term');
+mroonga_command('column_remove',
+'table', 'synonyms',
+'name', 'sql_terms_term')
+true
+SELECT mroonga_command('table_remove',
+'name', '#sql-terms');
+mroonga_command('table_remove',
+'name', '#sql-terms')
+true
+DROP DATABASE mroonga;

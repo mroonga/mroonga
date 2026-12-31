@@ -1,0 +1,110 @@
+# -*- po -*-
+# Japanese translations for Mroonga package.
+# Copyright (C) 2009-2026, Mroonga Project
+# This file is distributed under the same license as the Mroonga package.
+# Automatically generated, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Mroonga mrn_version\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-12-11 23:30+0900\n"
+"Language-Team: none\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: ja\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "``mroonga_query_expand()``"
+msgstr ""
+
+msgid "Summary"
+msgstr "概要"
+
+msgid "``mroonga_query_expand()`` UDF expands a query by synonyms in a table."
+msgstr "``mroonga_query_expand()`` UDFはテーブル内の同義語を使ってクエリーを展開します。"
+
+msgid "Syntax"
+msgstr "構文"
+
+msgid "``mroonga_query_expand()`` has 4 required parameters::"
+msgstr "``mroonga_query_expand()`` には4つの必須引数があります。::"
+
+msgid "Usage"
+msgstr "使いかた"
+
+msgid "Here is a synonyms table::"
+msgstr "同義語テーブルはこちらです。::"
+
+msgid "Here is the example query that expands ``Rroonga`` in a query::"
+msgstr "クエリー中の ``Rroonga`` を展開する実行例はこちらです。::"
+
+msgid "Privileges"
+msgstr "権限"
+
+msgid "``mroonga_query_expand()`` checks privileges."
+msgstr "``mroonga_query_expand()`` は権限をチェックするようになりました。"
+
+msgid "``mroonga_query_expand()`` requires table level ``SELECT`` privilege (or database level or global ``SELECT`` privilege) for MySQL/MariaDB tables that it reads. For example, the following tables are checked:"
+msgstr "``mroonga_query_expand()`` は読み込むMySQL/MariaDBのテーブルに対してテーブルレベルの ``SELECT`` 権限（あるいはデータベースレベルかグローバルの ``SELECT`` 権限）を要求します。たとえば、次のテーブルをチェックします。"
+
+msgid "The table specified by ``table_name``"
+msgstr "``table_name`` で指定したテーブル"
+
+msgid "Tables referred by columns specified by ``term_column_name`` and ``expanded_term_column_name``"
+msgstr "``term_column_name`` と ``expanded_term_column_name`` で指定したカラムが参照しているテーブル"
+
+msgid "Tables that have source columns of indexes in the table specified by ``table_name``. For example, a table that uses the table specified by ``table_name`` as its lexicon."
+msgstr "``table_name`` で指定したテーブル内のインデックスのソースカラムを持つテーブル。たとえば、 ``table_name`` で指定したテーブルを語彙表として使っているテーブル。"
+
+msgid "Column level ``SELECT`` privilege isn't enough. You need table level ``SELECT`` privilege."
+msgstr "カラムレベルの ``SELECT`` 権限では不十分です。テーブルレベルの ``SELECT`` 権限が必要です。"
+
+msgid "``mroonga_query_expand()`` checks privileges of the current user. If you use ``mroonga_query_expand()`` in a view, privileges of the user who uses the view are checked even when the view is defined with ``SQL SECURITY DEFINER``. If you use ``mroonga_query_expand()`` in a stored function or a stored procedure defined with ``SQL SECURITY DEFINER``, privileges of the definer are checked. You can use it to allow users who don't have ``SELECT`` privilege to use ``mroonga_query_expand()``."
+msgstr "``mroonga_query_expand()`` は現在のユーザーの権限をチェックします。ビューの中で ``mroonga_query_expand()`` を使った場合は、ビューが ``SQL SECURITY DEFINER`` で定義されていても、ビューを使ったユーザーの権限をチェックします。 ``SQL SECURITY DEFINER`` で定義されたストアドファンクションまたはストアドプロシージャーの中で ``mroonga_query_expand()`` を使った場合は、定義者の権限をチェックします。これを使うと、 ``SELECT`` 権限を持っていないユーザーにも ``mroonga_query_expand()`` を使わせることができます。"
+
+msgid "You can't use internal tables whose names start with ``#sql`` such as ``#sql-...`` that may be left by ``ALTER TABLE``."
+msgstr "``ALTER TABLE`` で残っているかもしれない ``#sql-...`` のような ``#sql`` で始まる名前の内部テーブルは使えません。"
+
+msgid "You can also use a table that doesn't exist in MySQL/MariaDB such as a table created by :doc:`mroonga_command`. Its privileges aren't checked because it isn't protected by the privilege control of MySQL/MariaDB. Don't put confidential data in such tables on a multi-user system that relies on privilege separation of accounts."
+msgstr ":doc:`mroonga_command` で作成したテーブルのようにMySQL/MariaDBに存在しないテーブルも使えます。このようなテーブルはMySQL/MariaDBの権限制御で保護されていないため、権限をチェックしません。アカウントごとの権限分離に依存しているマルチユーザーのシステムでは、このようなテーブルに機密データを入れないでください。"
+
+msgid "Parameters"
+msgstr "引数"
+
+msgid "Required parameters"
+msgstr "必須引数"
+
+msgid "There are 4 required parameters."
+msgstr "4つの必須引数があります。"
+
+msgid "``table_name``"
+msgstr ""
+
+msgid "It specifies the table name that has synonyms. It must be a table in the current database."
+msgstr "同義語を持つテーブル名を指定します。現在のデータベース内のテーブルでなければいけません。"
+
+msgid "``term_column_name``"
+msgstr ""
+
+msgid "It specifies the column name that has terms to be expanded."
+msgstr "展開対象の語を持つカラム名を指定します。"
+
+msgid "``expanded_term_column_name``"
+msgstr ""
+
+msgid "It specifies the column name that has expanded terms."
+msgstr "展開後の語を持つカラム名を指定します。"
+
+msgid "``query``"
+msgstr ""
+
+msgid "It specifies the query to be expanded."
+msgstr "展開するクエリーを指定します。"
+
+msgid "Return value"
+msgstr "戻り値"
+
+msgid "It returns the expanded query."
+msgstr "展開したクエリーを返します。"

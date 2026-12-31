@@ -1158,3 +1158,17 @@ static inline MYSQL_TIME mrn_field_time_load_from_key(const uchar* key,
 #else
 #  define MRN_MULTI_EQ_FUNC MULT_EQUAL_FUNC
 #endif
+
+#if defined(MRN_MARIADB_P) && (MYSQL_VERSION_ID >= 130200)
+#  define MRN_HA_TABLE_EXISTS(thd, db_name, table_name)                        \
+    ha_table_exists((thd),                                                     \
+                    (db_name),                                                 \
+                    (table_name),                                              \
+                    nullptr,                                                   \
+                    nullptr,                                                   \
+                    nullptr,                                                   \
+                    0)
+#else
+#  define MRN_HA_TABLE_EXISTS(thd, db_name, table_name)                        \
+    ha_table_exists((thd), (db_name), (table_name))
+#endif
