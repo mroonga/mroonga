@@ -506,6 +506,28 @@ MRN_API mrn_bool mroonga_query_expand_init(UDF_INIT* init,
     goto error;
   }
 
+  // We use the 1st-3rd arguments in mroonga_query_expand_init(). So
+  // they must be non-NULL constant. args->args[N] is NULL for a
+  // non-constant argument and NULL.
+  if (!args->args[0]) {
+    strcpy(message,
+           "mroonga_query_expand(): "
+           "the 1st argument must be a non-NULL constant");
+    goto error;
+  }
+  if (!args->args[1]) {
+    strcpy(message,
+           "mroonga_query_expand(): "
+           "the 2nd argument must be a non-NULL constant");
+    goto error;
+  }
+  if (!args->args[2]) {
+    strcpy(message,
+           "mroonga_query_expand(): "
+           "the 3rd argument must be a non-NULL constant");
+    goto error;
+  }
+
   init->maybe_null = 1;
 
   info = static_cast<mrn::QueryExpandInfo*>(
