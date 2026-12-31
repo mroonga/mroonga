@@ -10,6 +10,11 @@ ENV \
   MYSQL_SERVER_VERSION=mysql-9.7-lts
 
 ARG DEBUG
+# This is only for invalidating the cache of this image when a new
+# MySQL is released. This is passed by
+# packages/mroonga-package-task.rb. We need the latest MySQL source
+# and libmysqlclient-dev in this image.
+ARG MYSQL_VERSION
 
 RUN \
   quiet=$([ "${DEBUG}" = "yes" ] || echo "-qq") && \
