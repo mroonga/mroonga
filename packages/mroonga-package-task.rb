@@ -2,7 +2,6 @@ require "English"
 require "json"
 require "open-uri"
 require "pathname"
-require "pp"
 require "rexml"
 require "zlib"
 
@@ -89,24 +88,91 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
     end
   end
 
+  def detect_debian_source_package_version(sources_xz_url,
+                                           source_package_name)
+    version = nil
+    begin
+      URI.open(sources_xz_url, "rb") do |sources_xz|
+        IO.pipe do |input_read, input_write|
+          IO.pipe do |output_read, output_write|
+            pid = spawn("xz", "--decompress", "--stdout",
+                        in: input_read,
+                        out: output_write)
+            input_read.close
+            output_write.close
+            # We need to write and read concurrently. If we read after
+            # we write all data, xz may be blocked by writing to the
+            # full pipe and we may be blocked by writing to xz.
+            writer = Thread.new do
+              begin
+                IO.copy_stream(sources_xz, input_write)
+              rescue Errno::EPIPE
+                # xz is failed. We check the exit status of xz later.
+              ensure
+                input_write.close
+              end
+            end
+            output_read.set_encoding("UTF-8")
+            package = nil
+            output_read.each_line(chomp: true) do |line|
+              case line
+              when ""
+                package = nil
+              when /\APackage: /
+                package = $POSTMATCH
+              when /\AVersion: /
+                next unless package == source_package_name
+                version ||= $POSTMATCH
+              end
+            end
+            writer.join
+            _, status = Process.waitpid2(pid)
+            unless status.success?
+              raise "Failed to decompress: <#{sources_xz_url}>"
+            end
+          end
+        end
+      end
+    rescue OpenURI::HTTPError => error
+      return nil if error.io.status[0] == "404"
+      raise
+    end
+    version
+  end
+
   def detect_mysql_version_debian_debian(code_name)
     source_package_name = @mysql_package
     if @mysql_package.start_with?("mariadb-")
       source_package_name = "mariadb"
     end
-    package_info_url =
-      "https://sources.debian.org/api/src/#{source_package_name}/"
-    URI.open(package_info_url) do |response|
-      info = JSON.parse(response.read)
-      info["versions"].each do |version|
-        next unless version["suites"].include?(code_name)
-        return version["version"]
-      end
-      message = "No version information: "
-      message << "<#{@mysql_package}>: <#{code_name}>: "
-      message << PP.pp(info, "")
-      raise message
+    # We don't use sources.debian.org because it doesn't include
+    # versions in the security archive. We need the version that apt
+    # installs. It may be in "#{code_name}-updates" or
+    # "#{code_name}-security".
+    #
+    # Versions in "#{code_name}-security" and "#{code_name}-updates"
+    # are always newer than "#{code_name}". So we use the first found
+    # version in "#{code_name}-security", "#{code_name}-updates" and
+    # "#{code_name}". MySQL/MariaDB have never been in both of
+    # "#{code_name}-security" and "#{code_name}-updates". So we don't
+    # compare versions in them.
+    sources_xz_urls = [
+      "https://security.debian.org/debian-security/" +
+      "dists/#{code_name}-security/main/source/Sources.xz",
+      "https://deb.debian.org/debian/dists/#{code_name}-updates/" +
+      "main/source/Sources.xz",
+      "https://deb.debian.org/debian/dists/#{code_name}/" +
+      "main/source/Sources.xz",
+    ]
+    sources_xz_urls.each do |sources_xz_url|
+      version = detect_debian_source_package_version(sources_xz_url,
+                                                     source_package_name)
+      return version if version
     end
+    message = "No version information: "
+    message << "<#{@mysql_package}>: <#{code_name}>: "
+    message << sources_xz_urls.inspect
+    raise message
   end
 
   def detect_mysql_version_debian(code_name)
