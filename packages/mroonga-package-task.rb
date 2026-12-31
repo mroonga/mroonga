@@ -163,7 +163,12 @@ class MroongaPackageTask < PackagesGroongaOrgPackageTask
       raise if max_n_retries.negative?
       retry
     end
-    entries = published_binaries["entries"]
+    # We don't use the "proposed" and "backports" pockets because apt
+    # doesn't install packages in them by default.
+    available_pockets = ["Release", "Security", "Updates"]
+    entries = published_binaries["entries"].select do |entry|
+      available_pockets.include?(entry["pocket"])
+    end
     if entries.empty?
       raise "No version information: <#{package_name}>: <#{code_name}>"
     end
