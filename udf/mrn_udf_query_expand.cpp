@@ -104,7 +104,7 @@ MRN_API mrn_bool mroonga_query_expand_init(UDF_INIT* init,
   if (args->arg_type[2] != STRING_RESULT) {
     strcpy(message,
            "mroonga_query_expand(): "
-           "the 3nd argument must be expanded term column name as string");
+           "the 3rd argument must be expanded term column name as string");
     goto error;
   }
   if (args->arg_type[3] != STRING_RESULT) {
