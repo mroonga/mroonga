@@ -1,0 +1,46 @@
+# Copyright(C) 2011-2015 Kouhei Sutou <kou@clear-code.com>
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this library; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+
+# This test is MySQL-only because MariaDB's handling of the deprecated 'parser'
+# syntax has changed over time. Different MariaDB versions show different
+# warning messages or automatically convert 'parser' to 'tokenizer'.
+--source ../../../../../include/mroonga/have_mysql.inc
+--source ../../../../../include/mroonga/not_embedded.inc
+--source ../../../../../include/mroonga/have_mroonga.inc
+
+--disable_warnings
+DROP TABLE IF EXISTS diaries;
+--enable_warnings
+
+CREATE TABLE diaries (
+  id int PRIMARY KEY AUTO_INCREMENT,
+  body text,
+  FULLTEXT INDEX body_index (body)
+    COMMENT 'parser "TokenBigramSplitSymbolAlphaDigit"'
+) DEFAULT CHARSET utf8mb4;
+
+INSERT INTO diaries (body) VALUES ("will start Groonga!");
+INSERT INTO diaries (body) VALUES ("starting Groonga...");
+INSERT INTO diaries (body) VALUES ("started Groonga.");
+
+SELECT * FROM diaries;
+SELECT * FROM diaries
+  WHERE MATCH(body) AGAINST("+start" IN BOOLEAN MODE)
+  ORDER BY id;
+
+DROP TABLE diaries;
+
+--source ../../../../../include/mroonga/have_mroonga_deinit.inc

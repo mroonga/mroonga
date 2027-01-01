@@ -105,7 +105,7 @@ When you invoke `run-sql-test.sh` without any option, all tests under `mysql-tes
 So if you want to run certain tests only, you can specify the test:
 
 ```console
-$ ../mroonga/test/run-sql-test.sh ../mroonga/mysql-test/mroonga/storage/t/truncate.test
+$ ../mroonga/test/run-sql-test.sh ../mroonga/mysql-test/mroonga/storage/truncate.test
 ```
 
 ### See the trace
@@ -113,7 +113,7 @@ $ ../mroonga/test/run-sql-test.sh ../mroonga/mysql-test/mroonga/storage/t/trunca
 When you run tests by adding `--debug` option like the following, function calls information is recorded:
 
 ```console
-$ ../mroonga/test/run-sql-test.sh --debug ../mroonga/mysql-test/mroonga/storage/t/truncate.test
+$ ../mroonga/test/run-sql-test.sh --debug ../mroonga/mysql-test/mroonga/storage/truncate.test
 ```
 
 This information is stored in `${MySQL's build directory}/mysql-test/var/log/mysqld.1.trace`.
@@ -125,7 +125,7 @@ When you add a new method, it would be a good idea to put `MRN_DBUG_ENTER_METHOD
 By adding `--manual-gdb` option, you can debug with GDB when you run tests:
 
 ```console
-$ ../mroonga/test/run-sql-test.sh --manual-gdb ../mroonga/mysql-test/mroonga/storage/t/truncate.test
+$ ../mroonga/test/run-sql-test.sh --manual-gdb ../mroonga/mysql-test/mroonga/storage/truncate.test
 ```
 
 You need to run `gdb` in other terminal for this. The command line to run `gdb` will be showed by `run-sql-test.sh`.
