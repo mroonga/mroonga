@@ -18125,7 +18125,10 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
 }
 
 bool ha_mroonga::storage_inplace_alter_table_drop_column(
-  TABLE* altered_table, Alter_inplace_info* ha_alter_info)
+  TABLE* altered_table,
+  Alter_inplace_info* ha_alter_info,
+  std::vector<uint>& dropped_field_indexes,
+  std::vector<RenamedObject>& renamed_objects)
 {
   MRN_DBUG_ENTER_METHOD();
 
@@ -18149,6 +18152,44 @@ bool ha_mroonga::storage_inplace_alter_table_drop_column(
       continue;
     }
 
+    auto column = grn_columns[i];
+    if (!column) {
+      continue;
+    }
+
+    // We don't remove the column here because we can't restore it
+    // when a subsequent operation fails. We rename it to a temporary
+    // name instead. We can restore it by renaming it back. We remove
+    // it when all operations succeed. The temporary name never
+    // conflicts with other column names because mrn::ColumnName never
+    // uses "#".
+    char name[GRN_TABLE_MAX_KEY_SIZE];
+    auto name_length =
+      grn_column_name(ctx, column, name, GRN_TABLE_MAX_KEY_SIZE);
+    std::string original_name(name, name_length);
+    auto temporary_name = std::string("#dropped#") + original_name;
+    auto rc = mrn::grn::column_rename(ctx, column, temporary_name);
+    if (rc != GRN_SUCCESS) {
+      int error = ER_WRONG_COLUMN_NAME;
+      my_message(error, ctx->errbuf, MYF(0));
+      have_error = true;
+      break;
+    }
+    renamed_objects.push_back({grn_obj_id(ctx, column), original_name});
+    dropped_field_indexes.push_back(i);
+  }
+
+  DBUG_RETURN(have_error);
+}
+
+bool ha_mroonga::storage_inplace_alter_table_remove_dropped_columns(
+  const std::vector<uint>& dropped_field_indexes)
+{
+  MRN_DBUG_ENTER_METHOD();
+
+  bool have_error = false;
+
+  for (auto i : dropped_field_indexes) {
     grn_column_cache* column_cache = grn_column_caches[i];
     if (column_cache) {
       grn_column_cache_close(ctx, column_cache);
@@ -18161,13 +18202,9 @@ bool ha_mroonga::storage_inplace_alter_table_drop_column(
       grn_column_ranges[i] = NULL;
     }
 
-    grn_obj* column;
-    column = grn_columns[i];
-    if (column) {
-      grn_obj_remove(ctx, column);
-      grn_columns[i] = NULL;
-    }
-    if (ctx->rc) {
+    auto rc = grn_obj_remove(ctx, grn_columns[i]);
+    grn_columns[i] = NULL;
+    if (rc != GRN_SUCCESS) {
       int error = ER_WRONG_COLUMN_NAME;
       my_message(error, ctx->errbuf, MYF(0));
       have_error = true;
@@ -18179,7 +18216,9 @@ bool ha_mroonga::storage_inplace_alter_table_drop_column(
 }
 
 bool ha_mroonga::storage_inplace_alter_table_rename_column(
-  TABLE* altered_table, Alter_inplace_info* ha_alter_info)
+  TABLE* altered_table,
+  Alter_inplace_info* ha_alter_info,
+  std::vector<RenamedObject>& renamed_objects)
 {
   MRN_DBUG_ENTER_METHOD();
 
@@ -18224,6 +18263,9 @@ bool ha_mroonga::storage_inplace_alter_table_rename_column(
                                       table_obj,
                                       std::string_view(FIELD_NAME(old_field)));
     if (column_obj) {
+      char name[GRN_TABLE_MAX_KEY_SIZE];
+      auto name_length =
+        grn_column_name(ctx, column_obj, name, GRN_TABLE_MAX_KEY_SIZE);
       mrn::grn::column_rename(
         ctx,
         column_obj,
@@ -18232,6 +18274,9 @@ bool ha_mroonga::storage_inplace_alter_table_rename_column(
         int error = ER_WRONG_COLUMN_NAME;
         my_message(error, ctx->errbuf, MYF(0));
         have_error = true;
+      } else {
+        renamed_objects.push_back(
+          {grn_obj_id(ctx, column_obj), std::string(name, name_length)});
       }
       grn_obj_unlink(ctx, column_obj);
     }
@@ -18243,6 +18288,41 @@ bool ha_mroonga::storage_inplace_alter_table_rename_column(
   grn_obj_unlink(ctx, table_obj);
 
   DBUG_RETURN(have_error);
+}
+
+void ha_mroonga::storage_inplace_alter_table_restore_renamed_objects(
+  const std::vector<RenamedObject>& renamed_objects)
+{
+  MRN_DBUG_ENTER_METHOD();
+
+  // We restore in reverse order because an object may be renamed to
+  // the original name of another object.
+  for (auto it = renamed_objects.rbegin(); it != renamed_objects.rend(); ++it) {
+    auto object = grn_ctx_at(ctx, it->id);
+    if (!object) {
+      continue;
+    }
+    grn_rc rc;
+    if (grn_obj_is_table(ctx, object)) {
+      rc =
+        grn_table_rename(ctx,
+                         object,
+                         it->original_name.data(),
+                         static_cast<unsigned int>(it->original_name.size()));
+    } else {
+      rc = mrn::grn::column_rename(ctx, object, it->original_name);
+    }
+    if (rc != GRN_SUCCESS) {
+      GRN_LOG(ctx,
+              GRN_LOG_ERROR,
+              "mroonga: storage: failed to restore renamed object: <%s>: %s",
+              it->original_name.c_str(),
+              ctx->errbuf);
+    }
+    grn_obj_unlink(ctx, object);
+  }
+
+  DBUG_VOID_RETURN;
 }
 
 bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
@@ -18279,6 +18359,24 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
   // Columns added by this ALTER TABLE. We remove them on error
   // because the table definition isn't changed on error.
   std::vector<grn_obj*> added_columns;
+  // Dropped columns aren't removed until all operations succeed. They
+  // are renamed to temporary names. Renamed objects are restored on
+  // error.
+  std::vector<uint> dropped_field_indexes;
+  std::vector<RenamedObject> renamed_objects;
+
+  // We process DROP COLUMN before ADD COLUMN because a dropped column
+  // and an added column may have the same name.
+  mrn_alter_flags drop_column_related_flags =
+    MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::DROP_COLUMN, DROP_COLUMN);
+  if (!have_error &&
+      (ha_alter_info->handler_flags & drop_column_related_flags)) {
+    have_error = storage_inplace_alter_table_drop_column(altered_table,
+                                                         ha_alter_info,
+                                                         dropped_field_indexes,
+                                                         renamed_objects);
+  }
+
   mrn_alter_flags add_column_related_flags =
     MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::ADD_COLUMN, ADD_COLUMN);
   if (!have_error &&
@@ -18288,20 +18386,13 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
                                                         added_columns);
   }
 
-  mrn_alter_flags drop_column_related_flags =
-    MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::DROP_COLUMN, DROP_COLUMN);
-  if (!have_error &&
-      (ha_alter_info->handler_flags & drop_column_related_flags)) {
-    have_error =
-      storage_inplace_alter_table_drop_column(altered_table, ha_alter_info);
-  }
-
   mrn_alter_flags rename_column_related_flags =
     MRN_ALTER_INPLACE_INFO_ALTER_FLAG(COLUMN_NAME);
   if (!have_error &&
       (ha_alter_info->handler_flags & rename_column_related_flags)) {
-    have_error =
-      storage_inplace_alter_table_rename_column(altered_table, ha_alter_info);
+    have_error = storage_inplace_alter_table_rename_column(altered_table,
+                                                           ha_alter_info,
+                                                           renamed_objects);
   }
 
   mrn_alter_flags add_index_related_flags =
@@ -18316,10 +18407,19 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
       storage_inplace_alter_table_add_index(altered_table, ha_alter_info);
   }
 
+  if (!have_error) {
+    have_error =
+      storage_inplace_alter_table_remove_dropped_columns(dropped_field_indexes);
+  }
+
   if (have_error) {
+    // We need to remove added columns before we restore renamed
+    // objects because an added column may have the original name of
+    // a dropped column.
     for (auto added_column : added_columns) {
       grn_obj_remove(ctx, added_column);
     }
+    storage_inplace_alter_table_restore_renamed_objects(renamed_objects);
   }
 
   DBUG_RETURN(have_error);

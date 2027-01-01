@@ -1,0 +1,16 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY,
+name INT
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1, 100);
+ALTER TABLE items
+DROP COLUMN name,
+ADD COLUMN name VARCHAR(10);
+SELECT * FROM items;
+id	name
+1	
+SELECT mroonga_command("object_exist items.#dropped#name");
+mroonga_command("object_exist items.#dropped#name")
+false
+DROP TABLE items;
