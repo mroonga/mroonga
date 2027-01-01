@@ -17919,7 +17919,9 @@ int ha_mroonga::storage_inplace_alter_table_add_column_set_default(
 }
 
 bool ha_mroonga::storage_inplace_alter_table_add_column(
-  TABLE* altered_table, Alter_inplace_info* ha_alter_info)
+  TABLE* altered_table,
+  Alter_inplace_info* ha_alter_info,
+  std::vector<grn_obj*>& added_columns)
 {
   MRN_DBUG_ENTER_METHOD();
 
@@ -17961,9 +17963,6 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
   grn_obj* table_obj;
   table_obj = mrn::grn::ctx_get(ctx, mapper.table_name());
 
-  // Columns added by this ALTER TABLE. We remove them on error
-  // because the table definition isn't changed on error.
-  std::vector<grn_obj*> added_columns;
   Alter_info* alter_info = ha_alter_info->alter_info;
   List_iterator_fast<Create_field> create_fields(alter_info->create_list);
   for (uint i = 0; Create_field* create_field = create_fields++; i++) {
@@ -18102,6 +18101,8 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
         if (ctx->rc) {
           error = ER_ERROR_ON_WRITE;
           my_message(error, ctx->errbuf, MYF(0));
+          have_error = true;
+          grn_obj_remove(ctx, column_obj);
           break;
         }
       }
@@ -18113,12 +18114,6 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
       break;
     }
     added_columns.push_back(column_obj);
-  }
-
-  if (have_error) {
-    for (auto added_column : added_columns) {
-      grn_obj_remove(ctx, added_column);
-    }
   }
 
   grn_obj_unlink(ctx, table_obj);
@@ -18281,12 +18276,16 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
       storage_inplace_alter_table_drop_index(altered_table, ha_alter_info);
   }
 
+  // Columns added by this ALTER TABLE. We remove them on error
+  // because the table definition isn't changed on error.
+  std::vector<grn_obj*> added_columns;
   mrn_alter_flags add_column_related_flags =
     MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::ADD_COLUMN, ADD_COLUMN);
   if (!have_error &&
       (ha_alter_info->handler_flags & add_column_related_flags)) {
-    have_error =
-      storage_inplace_alter_table_add_column(altered_table, ha_alter_info);
+    have_error = storage_inplace_alter_table_add_column(altered_table,
+                                                        ha_alter_info,
+                                                        added_columns);
   }
 
   mrn_alter_flags drop_column_related_flags =
@@ -18315,6 +18314,12 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
   if (!have_error && (ha_alter_info->handler_flags & add_index_related_flags)) {
     have_error =
       storage_inplace_alter_table_add_index(altered_table, ha_alter_info);
+  }
+
+  if (have_error) {
+    for (auto added_column : added_columns) {
+      grn_obj_remove(ctx, added_column);
+    }
   }
 
   DBUG_RETURN(have_error);
