@@ -25,6 +25,8 @@
 #  pragma interface
 #endif
 
+#include <vector>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -1902,7 +1904,8 @@ private:
                                          Alter_inplace_info* ha_alter_info);
   bool
   storage_inplace_alter_table_add_column(TABLE* altered_table,
-                                         Alter_inplace_info* ha_alter_info);
+                                         Alter_inplace_info* ha_alter_info,
+                                         std::vector<grn_obj*>& added_columns);
   int storage_inplace_alter_table_add_column_set_default(Field* field,
                                                          grn_obj* table,
                                                          grn_obj* column);

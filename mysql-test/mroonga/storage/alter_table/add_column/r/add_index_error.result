@@ -1,0 +1,19 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1);
+INSERT INTO items VALUES (2);
+ALTER TABLE items
+ADD COLUMN n INT NOT NULL,
+ADD UNIQUE INDEX (n);
+ERROR 23000: Can't write, because of unique constraint, to table 'items'
+SELECT mroonga_command("object_exist items.n");
+mroonga_command("object_exist items.n")
+false
+ALTER TABLE items ADD COLUMN n INT NOT NULL;
+SELECT * FROM items;
+id	n
+1	0
+2	0
+DROP TABLE items;
