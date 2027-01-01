@@ -1903,6 +1903,9 @@ private:
   bool
   storage_inplace_alter_table_add_column(TABLE* altered_table,
                                          Alter_inplace_info* ha_alter_info);
+  int storage_inplace_alter_table_add_column_set_default(Field* field,
+                                                         grn_obj* table,
+                                                         grn_obj* column);
   bool
   storage_inplace_alter_table_drop_column(TABLE* altered_table,
                                           Alter_inplace_info* ha_alter_info);

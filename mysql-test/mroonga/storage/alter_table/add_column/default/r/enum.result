@@ -1,0 +1,12 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1);
+ALTER TABLE items ADD COLUMN size ENUM('small', 'large') NOT NULL;
+INSERT INTO items (id) VALUES (2);
+SELECT * FROM items;
+id	size
+1	small
+2	small
+DROP TABLE items;

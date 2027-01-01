@@ -1,0 +1,47 @@
+# Copyright (C) 2027  Sutou Kouhei <kou@clear-code.com>
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this library; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+
+# Mroonga for MySQL doesn't support default value expressions.
+--source ../../../../../include/mroonga/have_mariadb.inc
+--source ../../../../../include/mroonga/have_mroonga.inc
+--source ../../../../../include/mroonga/load_mroonga_functions.inc
+
+--disable_warnings
+DROP TABLE IF EXISTS items;
+--enable_warnings
+
+SET sql_mode = 'STRICT_ALL_TABLES';
+
+CREATE TABLE items (
+  id INT PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1);
+
+# USER() is evaluated while ALTER TABLE. It's too long for VARCHAR(2).
+--error ER_DATA_TOO_LONG
+ALTER TABLE items
+  ADD COLUMN n INT NOT NULL DEFAULT 7,
+  ADD COLUMN user VARCHAR(2) NOT NULL DEFAULT (USER());
+SELECT * FROM items;
+SELECT mroonga_command("object_exist items.n");
+SELECT mroonga_command("object_exist items.user");
+
+DROP TABLE items;
+
+SET sql_mode = DEFAULT;
+
+--source ../../../../../include/mroonga/unload_mroonga_functions.inc
+--source ../../../../../include/mroonga/have_mroonga_deinit.inc

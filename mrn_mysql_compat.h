@@ -178,8 +178,8 @@ typedef MYSQL_LEX_STRING mrn_thd_lex_string;
 #  define MRN_GET_ERROR_NUMBER                 thd_get_error_number(current_thd)
 #  define MRN_GET_CURRENT_ROW_FOR_WARNING(thd) thd_get_error_row(thd)
 #else
-#  define MRN_GET_ERROR_MESSAGE current_thd->get_stmt_da()->message()
-#  define MRN_GET_ERROR_NUMBER  current_thd->get_stmt_da()->sql_errno()
+#  define MRN_GET_ERROR_MESSAGE current_thd->get_stmt_da()->message_text()
+#  define MRN_GET_ERROR_NUMBER  current_thd->get_stmt_da()->mysql_errno()
 #  define MRN_GET_CURRENT_ROW_FOR_WARNING(thd)                                 \
     thd->get_stmt_da()->current_row_for_condition()
 #endif

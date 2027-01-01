@@ -95,6 +95,7 @@
 
 #include <cstring>
 #include <string>
+#include <vector>
 
 #include "mrn_err.h"
 #include "mrn_table.hpp"
@@ -17369,6 +17370,21 @@ enum_alter_inplace_result ha_mroonga::wrapper_check_if_supported_inplace_alter(
 }
 #endif
 
+// Whether the default value of the field must be evaluated for each
+// record. Time functions such as CURRENT_TIMESTAMP and session
+// functions such as USER() return the same value in a statement. So
+// they are constant in a statement.
+static bool mrn_field_has_non_constant_default(Field* field)
+{
+#ifdef MRN_MARIADB_P
+  return field->default_value &&
+         (field->default_value->flags &
+          static_cast<uint>(~(VCOL_SESSION_FUNC | VCOL_TIME_FUNC)));
+#else
+  return field->has_insert_default_general_value_expression();
+#endif
+}
+
 enum_alter_inplace_result ha_mroonga::storage_check_if_supported_inplace_alter(
   TABLE* altered_table, Alter_inplace_info* ha_alter_info)
 {
@@ -17400,8 +17416,24 @@ enum_alter_inplace_result ha_mroonga::storage_check_if_supported_inplace_alter(
     MRN_ALTER_INPLACE_INFO_ALTER_INDEX_ORDER;
   if (ha_alter_info->handler_flags & explicitly_unsupported_flags) {
     DBUG_RETURN(HA_ALTER_INPLACE_NOT_SUPPORTED);
-  } else if ((ha_alter_info->handler_flags & supported_flags) ==
-             ha_alter_info->handler_flags) {
+  }
+  {
+    // We can't fill existing records with a default value that must
+    // be evaluated for each record such as DEFAULT (UUID()). We use
+    // ALGORITHM=COPY for it.
+    List_iterator_fast<Create_field> create_fields(
+      ha_alter_info->alter_info->create_list);
+    for (uint i = 0; auto create_field = create_fields++; i++) {
+      if (create_field->field) {
+        continue;
+      }
+      if (mrn_field_has_non_constant_default(altered_table->field[i])) {
+        DBUG_RETURN(HA_ALTER_INPLACE_NOT_SUPPORTED);
+      }
+    }
+  }
+  if ((ha_alter_info->handler_flags & supported_flags) ==
+      ha_alter_info->handler_flags) {
     DBUG_RETURN(HA_ALTER_INPLACE_EXCLUSIVE_LOCK);
   } else {
     DBUG_RETURN(HA_ALTER_INPLACE_NOT_SUPPORTED);
@@ -17823,6 +17855,69 @@ bool ha_mroonga::storage_inplace_alter_table_drop_index(
   DBUG_RETURN(have_error);
 }
 
+int ha_mroonga::storage_inplace_alter_table_add_column_set_default(
+  Field* field, grn_obj* table, grn_obj* column)
+{
+  MRN_DBUG_ENTER_METHOD();
+
+  // Existing records don't have a value for the new column. Groonga
+  // uses 0 or an empty value for them. We need to set the default
+  // value of the new column to them explicitly. The default value is
+  // the same for all records because
+  // storage_check_if_supported_inplace_alter() rejects a default
+  // value that must be evaluated for each record.
+  field->set_default();
+  // We can't compare the return value of set_default() with 0 to
+  // detect an error. It's not an error for data truncation in
+  // non-strict mode. It's an error in strict mode. For example,
+  // DEFAULT (USER()) for VARCHAR(2) in strict mode. We use
+  // THD::is_error() to follow the current SQL mode. MySQL's
+  // set_default() doesn't return a value.
+  if (ha_thd()->is_error()) {
+    DBUG_RETURN(MRN_GET_ERROR_NUMBER);
+  }
+  if (field->is_null()) {
+    // We can't store NULL. We use Groonga's default value for it.
+    DBUG_RETURN(0);
+  }
+
+  grn_obj value;
+  GRN_VOID_INIT(&value);
+  mrn::SmartGrnObj smart_value(ctx, &value);
+  auto error = generic_store_bulk(field, &value);
+  if (error) {
+    DBUG_RETURN(error);
+  }
+
+  // We don't need to set the default value when it's the same as
+  // Groonga's default value.
+  auto is_groonga_default_value = true;
+  const auto value_raw = GRN_BULK_HEAD(&value);
+  const auto value_size = GRN_BULK_VSIZE(&value);
+  for (size_t i = 0; i < value_size; ++i) {
+    if (value_raw[i] != '\0') {
+      is_groonga_default_value = false;
+      break;
+    }
+  }
+  if (is_groonga_default_value) {
+    DBUG_RETURN(0);
+  }
+
+  GRN_TABLE_EACH_BEGIN(ctx, table, cursor, id)
+  {
+    grn_obj_set_value(ctx, column, id, &value, GRN_OBJ_SET);
+    if (ctx->rc != GRN_SUCCESS) {
+      error = ER_ERROR_ON_WRITE;
+      my_message(error, ctx->errbuf, MYF(0));
+      break;
+    }
+  }
+  GRN_TABLE_EACH_END(ctx, cursor);
+
+  DBUG_RETURN(error);
+}
+
 bool ha_mroonga::storage_inplace_alter_table_add_column(
   TABLE* altered_table, Alter_inplace_info* ha_alter_info)
 {
@@ -17866,6 +17961,9 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
   grn_obj* table_obj;
   table_obj = mrn::grn::ctx_get(ctx, mapper.table_name());
 
+  // Columns added by this ALTER TABLE. We remove them on error
+  // because the table definition isn't changed on error.
+  std::vector<grn_obj*> added_columns;
   Alter_info* alter_info = ha_alter_info->alter_info;
   List_iterator_fast<Create_field> create_fields(alter_info->create_list);
   for (uint i = 0; Create_field* create_field = create_fields++; i++) {
@@ -17916,6 +18014,22 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
       my_message(error, ctx->errbuf, MYF(0));
       have_error = true;
       break;
+    }
+
+    auto is_stored_generated_column = false;
+#ifdef MRN_SUPPORT_GENERATED_COLUMNS
+    is_stored_generated_column = MRN_GENERATED_COLUMNS_FIELD_IS_STORED(field);
+#endif
+    if (!is_stored_generated_column) {
+      error = storage_inplace_alter_table_add_column_set_default(
+        altered_table->field[i],
+        table_obj,
+        column_obj);
+      if (error) {
+        have_error = true;
+        grn_obj_remove(ctx, column_obj);
+        break;
+      }
     }
 
 #ifdef MRN_SUPPORT_GENERATED_COLUMNS
@@ -17994,6 +18108,17 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
       GRN_TABLE_EACH_END(ctx, cursor);
     }
 #endif
+
+    if (have_error) {
+      break;
+    }
+    added_columns.push_back(column_obj);
+  }
+
+  if (have_error) {
+    for (auto added_column : added_columns) {
+      grn_obj_remove(ctx, added_column);
+    }
   }
 
   grn_obj_unlink(ctx, table_obj);
