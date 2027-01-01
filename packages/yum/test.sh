@@ -285,7 +285,6 @@ sudo \
   --force \
   --mysqld=--loose-plugin-load-add=${ha_mroonga_so} \
   --mysqld=--loose-plugin-mroonga=ON \
-  --no-check-testcases \
   --parallel=${parallel} \
   --retry=3 \
   --suite="${test_suite_names}"

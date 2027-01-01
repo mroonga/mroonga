@@ -728,21 +728,6 @@ configure_file(
     "${PROJECT_BINARY_DIR}/config.sh"
 )
 
-set(MRN_TEST_SUITE_DIR "${CMAKE_SOURCE_DIR}/mysql-test/suite/mroonga")
-if(NOT EXISTS "${MRN_TEST_SUITE_DIR}")
-    set(MRN_TEST_SUITE_DIR "${PROJECT_SOURCE_DIR}/mysql-test/mroonga")
-endif()
-configure_file(
-    "${MRN_TEST_SUITE_DIR}/storage/information_schema/r/plugins.result.in"
-    "${MRN_TEST_SUITE_DIR}/storage/information_schema/r/plugins.result"
-    NEWLINE_STYLE LF
-)
-configure_file(
-    "${MRN_TEST_SUITE_DIR}/storage/variable/r/version.result.in"
-    "${MRN_TEST_SUITE_DIR}/storage/variable/r/version.result"
-    NEWLINE_STYLE LF
-)
-
 include(GNUInstallDirs)
 if(MRN_BUNDLED)
     set(MRN_DATA_DIR "${INSTALL_MYSQLSHAREDIR}/${PROJECT_NAME}")

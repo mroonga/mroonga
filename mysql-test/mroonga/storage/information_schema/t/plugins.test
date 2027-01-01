@@ -16,6 +16,7 @@
 
 --source ../../../include/mroonga/have_mroonga.inc
 
+--replace_regex /[0-9]+\.[0-9]+(\.[0-9]+)?/VERSION/
 select PLUGIN_NAME, PLUGIN_VERSION, PLUGIN_TYPE
        from information_schema.plugins where plugin_name = "Mroonga";
 
