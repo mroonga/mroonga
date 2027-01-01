@@ -1,0 +1,19 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY,
+name VARCHAR(10),
+price INT,
+INDEX price_index (name)
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1, 'apple', 100);
+INSERT INTO items VALUES (2, 'banana', 200);
+ALTER TABLE items
+DROP INDEX price_index,
+ADD INDEX price_index (price);
+SELECT * FROM items FORCE INDEX (price_index) WHERE price = 200;
+id	name	price
+2	banana	200
+SELECT mroonga_command("object_exist items#price_index#dropped");
+mroonga_command("object_exist items#price_index#dropped")
+false
+DROP TABLE items;

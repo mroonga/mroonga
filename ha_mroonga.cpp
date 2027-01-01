@@ -10929,13 +10929,9 @@ void ha_mroonga::remove_grn_obj_force(const char* name)
   DBUG_VOID_RETURN;
 }
 
-int ha_mroonga::drop_index(MRN_SHARE* target_share, uint key_index)
+grn_obj* ha_mroonga::find_index_object(MRN_SHARE* target_share, uint key_index)
 {
   MRN_DBUG_ENTER_METHOD();
-  int error = 0;
-  grn_rc rc = GRN_SUCCESS;
-  char target_name[GRN_TABLE_MAX_KEY_SIZE];
-  int target_name_length;
 
   KEY* key_info = &(target_share->table_share->key_info[key_index]);
   const char* lexicon_name = NULL;
@@ -10955,31 +10951,39 @@ int ha_mroonga::drop_index(MRN_SHARE* target_share, uint key_index)
   }
 #endif
   if (lexicon_name) {
-    snprintf(target_name,
+    // The index is an index column in the specified lexicon.
+    char index_column_name[GRN_TABLE_MAX_KEY_SIZE];
+    snprintf(index_column_name,
              GRN_TABLE_MAX_KEY_SIZE,
              "%s." KEY_NAME_FORMAT,
              lexicon_name,
              KEY_NAME_FORMAT_VALUE(key_info));
-    target_name_length = static_cast<int>(strlen(target_name));
-    grn_obj* index_column = mrn::grn::ctx_get(ctx, target_name);
-    if (index_column) {
-      rc = grn_obj_remove(ctx, index_column);
-    }
-  } else {
-    mrn::PathMapper mapper(target_share->table_name);
-    mrn::IndexTableName index_table_name(mapper.table_name(),
-                                         KEY_NAME(key_info));
-    grn_obj* index_table = mrn::grn::ctx_get(ctx, index_table_name.view());
-    if (!index_table) {
-      index_table = mrn::grn::ctx_get(ctx, index_table_name.old_view());
-    }
-    if (index_table) {
-      target_name_length =
-        grn_obj_name(ctx, index_table, target_name, GRN_TABLE_MAX_KEY_SIZE);
-      rc = grn_obj_remove(ctx, index_table);
-    } else {
-      target_name_length = 0;
-    }
+    DBUG_RETURN(mrn::grn::ctx_get(ctx, index_column_name));
+  }
+
+  // The index is an index table for the index.
+  mrn::PathMapper mapper(target_share->table_name);
+  mrn::IndexTableName index_table_name(mapper.table_name(), KEY_NAME(key_info));
+  auto index_table = mrn::grn::ctx_get(ctx, index_table_name.view());
+  if (!index_table) {
+    index_table = mrn::grn::ctx_get(ctx, index_table_name.old_view());
+  }
+  DBUG_RETURN(index_table);
+}
+
+int ha_mroonga::drop_index(MRN_SHARE* target_share, uint key_index)
+{
+  MRN_DBUG_ENTER_METHOD();
+  int error = 0;
+  grn_rc rc = GRN_SUCCESS;
+  char target_name[GRN_TABLE_MAX_KEY_SIZE];
+  int target_name_length = 0;
+
+  auto target = find_index_object(target_share, key_index);
+  if (target) {
+    target_name_length =
+      grn_obj_name(ctx, target, target_name, GRN_TABLE_MAX_KEY_SIZE);
+    rc = grn_obj_remove(ctx, target);
   }
 
   if (rc != GRN_SUCCESS) {
@@ -17830,7 +17834,10 @@ bool ha_mroonga::storage_inplace_alter_table_add_index(
 }
 
 bool ha_mroonga::storage_inplace_alter_table_drop_index(
-  TABLE* altered_table, Alter_inplace_info* ha_alter_info)
+  TABLE* altered_table,
+  Alter_inplace_info* ha_alter_info,
+  std::vector<grn_id>& dropped_indexes,
+  std::vector<RenamedObject>& renamed_objects)
 {
   MRN_DBUG_ENTER_METHOD();
 
@@ -17838,18 +17845,90 @@ bool ha_mroonga::storage_inplace_alter_table_drop_index(
   uint n_keys;
   uint i, j = 0;
   KEY* key_info = table_share->key_info;
-  mrn::PathMapper mapper(share->table_name);
   n_keys = ha_alter_info->index_drop_count;
   for (i = 0; i < n_keys; ++i) {
     KEY* key = ha_alter_info->index_drop_buffer[i];
     while (!KEY_NAME_EQUAL_KEY(key, &(key_info[j]))) {
       ++j;
     }
-    int error = drop_index(share, j);
-    if (error != 0)
-      DBUG_RETURN(true);
+    auto index_object = find_index_object(share, j);
+    if (!index_object) {
+      continue;
+    }
+
+    // We don't remove the index here because we can't restore it when
+    // a subsequent operation fails. We rename it to a temporary name
+    // instead. We can restore it by renaming it back. We remove it
+    // when all operations succeed. The temporary name never conflicts
+    // with other index names because encoded index names never use
+    // "#".
+    char name[GRN_TABLE_MAX_KEY_SIZE];
+    grn_rc rc;
+    std::string original_name;
+    if (grn_obj_is_table(ctx, index_object)) {
+      auto name_length =
+        grn_obj_name(ctx, index_object, name, GRN_TABLE_MAX_KEY_SIZE);
+      original_name.assign(name, name_length);
+      auto temporary_name = original_name + "#dropped";
+      rc = grn_table_rename(ctx,
+                            index_object,
+                            temporary_name.data(),
+                            static_cast<unsigned int>(temporary_name.size()));
+    } else {
+      auto name_length =
+        grn_column_name(ctx, index_object, name, GRN_TABLE_MAX_KEY_SIZE);
+      original_name.assign(name, name_length);
+      auto temporary_name = std::string("#dropped#") + original_name;
+      rc = mrn::grn::column_rename(ctx, index_object, temporary_name);
+    }
+    if (rc != GRN_SUCCESS) {
+      char error_message[MRN_MESSAGE_BUFFER_SIZE];
+      snprintf(error_message,
+               MRN_MESSAGE_BUFFER_SIZE,
+               "failed to drop index: <%s>: <%s>",
+               original_name.c_str(),
+               ctx->errbuf);
+      my_message(ER_ERROR_ON_WRITE, error_message, MYF(0));
+      have_error = true;
+      break;
+    }
+    auto id = grn_obj_id(ctx, index_object);
+    renamed_objects.push_back({id, original_name});
+    dropped_indexes.push_back(id);
+    // We must not use the index after this. For example, the index
+    // column is removed when its source column is removed by DROP
+    // COLUMN in the same ALTER TABLE. The table is reopened after
+    // ALTER TABLE even when ALTER TABLE fails.
     grn_index_tables[j] = NULL;
     grn_index_columns[j] = NULL;
+  }
+
+  DBUG_RETURN(have_error);
+}
+
+bool ha_mroonga::storage_inplace_alter_table_remove_dropped_indexes(
+  const std::vector<grn_id>& dropped_indexes)
+{
+  MRN_DBUG_ENTER_METHOD();
+
+  bool have_error = false;
+
+  for (auto id : dropped_indexes) {
+    auto index_object = grn_ctx_at(ctx, id);
+    if (!index_object) {
+      continue;
+    }
+    auto rc = grn_obj_remove(ctx, index_object);
+    if (rc != GRN_SUCCESS) {
+      char error_message[MRN_MESSAGE_BUFFER_SIZE];
+      snprintf(error_message,
+               MRN_MESSAGE_BUFFER_SIZE,
+               "failed to drop index: <%s>",
+               ctx->errbuf);
+      my_message(ER_ERROR_ON_WRITE, error_message, MYF(0));
+      have_error = true;
+      break;
+    }
   }
 
   DBUG_RETURN(have_error);
@@ -18350,20 +18429,23 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
     MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::DROP_PK_INDEX,
                                 DROP_PK_INDEX) |
     MRN_ALTER_INPLACE_INFO_ALTER_DROP_NON_UNIQUE_NON_PRIM_INDEX;
+  // Dropped indexes and dropped columns aren't removed until all
+  // operations succeed. They are renamed to temporary names. Renamed
+  // objects are restored on error.
+  std::vector<grn_id> dropped_indexes;
+  std::vector<uint> dropped_field_indexes;
+  std::vector<RenamedObject> renamed_objects;
   if (!have_error &&
       (ha_alter_info->handler_flags & drop_index_related_flags)) {
-    have_error =
-      storage_inplace_alter_table_drop_index(altered_table, ha_alter_info);
+    have_error = storage_inplace_alter_table_drop_index(altered_table,
+                                                        ha_alter_info,
+                                                        dropped_indexes,
+                                                        renamed_objects);
   }
 
   // Columns added by this ALTER TABLE. We remove them on error
   // because the table definition isn't changed on error.
   std::vector<grn_obj*> added_columns;
-  // Dropped columns aren't removed until all operations succeed. They
-  // are renamed to temporary names. Renamed objects are restored on
-  // error.
-  std::vector<uint> dropped_field_indexes;
-  std::vector<RenamedObject> renamed_objects;
 
   // We process DROP COLUMN before ADD COLUMN because a dropped column
   // and an added column may have the same name.
@@ -18407,6 +18489,10 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
       storage_inplace_alter_table_add_index(altered_table, ha_alter_info);
   }
 
+  if (!have_error) {
+    have_error =
+      storage_inplace_alter_table_remove_dropped_indexes(dropped_indexes);
+  }
   if (!have_error) {
     have_error =
       storage_inplace_alter_table_remove_dropped_columns(dropped_field_indexes);

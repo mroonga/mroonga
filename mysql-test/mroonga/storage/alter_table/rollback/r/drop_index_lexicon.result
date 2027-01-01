@@ -1,0 +1,27 @@
+DROP TABLE IF EXISTS memos;
+DROP TABLE IF EXISTS terms;
+CREATE TABLE terms (
+term VARCHAR(64) PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci
+COMMENT='default_tokenizer "TokenBigram"';
+CREATE TABLE memos (
+id INT PRIMARY KEY,
+content TEXT,
+priority INT,
+FULLTEXT INDEX content_index (content) COMMENT 'lexicon "terms"'
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO memos VALUES (1, 'Groonga is fast', 1);
+INSERT INTO memos VALUES (2, 'Mroonga uses Groonga', 1);
+ALTER TABLE memos
+DROP INDEX content_index,
+ADD UNIQUE INDEX (priority);
+ERROR 23000: Can't write, because of unique constraint, to table 'memos'
+SELECT * FROM memos WHERE MATCH(content) AGAINST('+Mroonga' IN BOOLEAN MODE);
+id	content	priority
+2	Mroonga uses Groonga	1
+SELECT mroonga_command("object_exist terms.content_index");
+mroonga_command("object_exist terms.content_index")
+true
+DROP TABLE memos;
+DROP TABLE terms;
