@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY,
+name VARCHAR(10)
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1, 'apple');
+ALTER TABLE items
+RENAME COLUMN name TO title,
+ADD COLUMN name VARCHAR(10) NOT NULL DEFAULT 'none';
+SELECT * FROM items;
+id	title	name
+1	apple	none
+DROP TABLE items;
