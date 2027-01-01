@@ -292,10 +292,12 @@ jobs:
       - name: Test
         run: |
           cd install\${Env:TEST_DIR_NAME}
+          $mroonga_plugin_dir = (Resolve-Path plugin\mroonga).Path
           $suites = `
-            Get-ChildItem -Recurse -Directory -Name t plugin\mroonga | `
-              Split-Path -Parent | `
-              % {$_.replace("\", "/")}
+            Get-ChildItem -Recurse -File -Filter *.test plugin\mroonga | `
+              % {$_.DirectoryName} | `
+              Sort-Object -Unique | `
+              % {$_.Substring($mroonga_plugin_dir.Length + 1).replace("\", "/")}
           perl mysql-test-run.pl `
             --force `
             --parallel=${Env:NUMBER_OF_PROCESSORS} `
@@ -305,10 +307,12 @@ jobs:
       - name: "Test: reference count"
         run: |
           cd install\${Env:TEST_DIR_NAME}
+          $mroonga_plugin_dir = (Resolve-Path plugin\mroonga).Path
           $suites = `
-            Get-ChildItem -Recurse -Directory -Name t plugin\mroonga | `
-              Split-Path -Parent | `
-              % {$_.replace("\", "/")}
+            Get-ChildItem -Recurse -File -Filter *.test plugin\mroonga | `
+              % {$_.DirectoryName} | `
+              Sort-Object -Unique | `
+              % {$_.Substring($mroonga_plugin_dir.Length + 1).replace("\", "/")}
           perl mysql-test-run.pl `
             --force `
             --mysqld=--loose-plugin-mroonga-enable-reference-count=ON `

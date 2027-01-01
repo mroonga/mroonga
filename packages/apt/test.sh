@@ -193,7 +193,7 @@ esac
 
 test_suite_names=""
 set +x
-for test_suite_name in $(find plugin/mroonga -type d '!' -name '[tr]'); do
+for test_suite_name in $(find plugin/mroonga -type d); do
   if [ -n "${test_suite_names}" ]; then
     test_suite_names="${test_suite_names},"
   fi

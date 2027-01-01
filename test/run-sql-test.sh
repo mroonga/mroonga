@@ -182,7 +182,6 @@ find_conditions+=(')')
 find_conditions+=(-prune -o)
 find_conditions+=(-type d)
 find_conditions+=('!' -name 'mroonga')
-find_conditions+=('!' -name '[tr]')
 find_conditions+=(-print)
 for test_suite_name in $(find mroonga "${find_conditions[@]}"); do
   if [ -n "${all_test_suite_names}" ]; then
@@ -225,10 +224,9 @@ while [ $# -gt 0 ]; do
       ;;
     *)
       case "$arg" in
-	*/t/*.test)
-	  test_suite_name=$(echo "$arg" | sed -e 's,/t/.*\.test,,g')
-	  test_suite_name=$(cd "$test_suite_name" && pwd)
-	  test_name=$(echo "$arg" | sed -e 's,.*/t/\(.*\)\.test,\1,g')
+	*.test)
+	  test_suite_name=$(cd "$(dirname "$arg")" && pwd)
+	  test_name=$(basename "$arg" .test)
 	  ;;
 	*)
 	  if [ -d "$arg" ]; then

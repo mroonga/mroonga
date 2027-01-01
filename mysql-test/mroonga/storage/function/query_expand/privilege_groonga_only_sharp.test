@@ -1,0 +1,77 @@
+# Copyright (C) 2026  Sutou Kouhei <kou@clear-code.com>
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this library; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+
+--source ../../../include/mroonga/not_embedded.inc
+--source ../../../include/mroonga/have_mroonga.inc
+--source ../../../include/mroonga/load_mroonga_functions.inc
+
+--disable_warnings
+DROP DATABASE IF EXISTS mroonga;
+--enable_warnings
+
+CREATE DATABASE mroonga;
+USE mroonga;
+
+SET NAMES UTF8MB4;
+
+CREATE TABLE memos (
+  content varchar(255)
+);
+
+# mysqltest in MariaDB executes SELECT twice with --ps-protocol.
+# mroonga_command() with side effects must be executed only once.
+--disable_ps_protocol
+# This isn't an internal table because its name doesn't start with
+# "#sql".
+SELECT mroonga_command('table_create',
+                       'name', '#synonyms',
+                       'flags', 'TABLE_NO_KEY');
+SELECT mroonga_command('column_create',
+                       'table', '#synonyms',
+                       'name', 'term',
+                       'flags', 'COLUMN_SCALAR',
+                       'type', 'ShortText');
+SELECT mroonga_command('column_create',
+                       'table', '#synonyms',
+                       'name', 'synonym',
+                       'flags', 'COLUMN_SCALAR',
+                       'type', 'ShortText');
+SELECT mroonga_command('load',
+                       'table', '#synonyms',
+                       'values', '[["term", "synonym"], ["Rroonga", "Rroonga"], ["Rroonga", "Groonga Ruby"]]');
+--enable_ps_protocol
+
+CREATE USER alice@localhost;
+GRANT SELECT ON mroonga.memos TO alice@localhost;
+
+--disable_query_log
+--connect (alice,localhost,alice,,mroonga)
+--enable_query_log
+SELECT mroonga_query_expand('#synonyms',
+                            'term',
+                            'synonym',
+                            'Mroonga Rroonga PGroonga') AS query;
+
+--disable_query_log
+--disconnect alice
+--connection default
+--enable_query_log
+
+DROP USER alice@localhost;
+DROP DATABASE mroonga;
+
+--source ../../../include/mroonga/unload_mroonga_functions.inc
+--source ../../../include/mroonga/have_mroonga_deinit.inc
