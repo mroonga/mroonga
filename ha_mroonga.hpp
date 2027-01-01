@@ -25,6 +25,7 @@
 #  pragma interface
 #endif
 
+#include <string>
 #include <vector>
 
 #ifdef __cplusplus
@@ -1003,6 +1004,13 @@ public:
                               longlong* limit);
 
 private:
+  // A Groonga object renamed by in-place ALTER TABLE. We use this to
+  // restore the original name when in-place ALTER TABLE fails.
+  struct RenamedObject {
+    grn_id id;
+    std::string original_name;
+  };
+
   int generic_store_bulk_fixed_size_string(Field* field, grn_obj* buf);
   int generic_store_bulk_variable_size_string(Field* field, grn_obj* buf);
   int generic_store_bulk_integer(Field* field, grn_obj* buf);
@@ -1909,12 +1917,19 @@ private:
   int storage_inplace_alter_table_add_column_set_default(Field* field,
                                                          grn_obj* table,
                                                          grn_obj* column);
-  bool
-  storage_inplace_alter_table_drop_column(TABLE* altered_table,
-                                          Alter_inplace_info* ha_alter_info);
-  bool
-  storage_inplace_alter_table_rename_column(TABLE* altered_table,
-                                            Alter_inplace_info* ha_alter_info);
+  bool storage_inplace_alter_table_drop_column(
+    TABLE* altered_table,
+    Alter_inplace_info* ha_alter_info,
+    std::vector<uint>& dropped_field_indexes,
+    std::vector<RenamedObject>& renamed_objects);
+  bool storage_inplace_alter_table_remove_dropped_columns(
+    const std::vector<uint>& dropped_field_indexes);
+  bool storage_inplace_alter_table_rename_column(
+    TABLE* altered_table,
+    Alter_inplace_info* ha_alter_info,
+    std::vector<RenamedObject>& renamed_objects);
+  void storage_inplace_alter_table_restore_renamed_objects(
+    const std::vector<RenamedObject>& renamed_objects);
   bool storage_inplace_alter_table(TABLE* altered_table,
                                    Alter_inplace_info* ha_alter_info
 #ifdef MRN_HANDLER_COMMIT_INPLACE_ALTER_TABLE_HAVE_TABLE_DEFINITION
