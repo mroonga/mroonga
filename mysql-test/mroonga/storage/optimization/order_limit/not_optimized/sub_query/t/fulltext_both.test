@@ -56,7 +56,7 @@ SELECT id,
         id IN (SELECT user_id
                FROM diaries
                WHERE MATCH(title) AGAINST('+name' IN BOOLEAN MODE))
-  ORDER BY score DESC
+  ORDER BY score DESC, id
   LIMIT 2;
 
 SHOW STATUS LIKE 'mroonga_fast_order_limit';
