@@ -18097,7 +18097,7 @@ bool ha_mroonga::storage_inplace_alter_table_add_column(
           break;
         }
 
-        grn_obj_set_value(ctx, column_obj, record_id, &new_value, GRN_OBJ_SET);
+        grn_obj_set_value(ctx, column_obj, id, &new_value, GRN_OBJ_SET);
         if (ctx->rc) {
           error = ER_ERROR_ON_WRITE;
           my_message(error, ctx->errbuf, MYF(0));

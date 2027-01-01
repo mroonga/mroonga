@@ -1,0 +1,16 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY,
+price INT
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1, 100);
+INSERT INTO items VALUES (2, 200);
+INSERT INTO items VALUES (3, 300);
+ALTER TABLE items
+ADD COLUMN price_with_tax INT GENERATED ALWAYS AS (price * 1.1) STORED;
+SELECT * FROM items;
+id	price	price_with_tax
+1	100	110
+2	200	220
+3	300	330
+DROP TABLE items;
