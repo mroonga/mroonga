@@ -1,0 +1,22 @@
+DROP TABLE IF EXISTS memos;
+DROP TABLE IF EXISTS terms;
+CREATE TABLE terms (
+term VARCHAR(64) PRIMARY KEY
+) DEFAULT CHARSET=utf8mb4
+COLLATE=utf8mb4_general_ci
+COMMENT='default_tokenizer "TokenBigram"';
+CREATE TABLE memos (
+id INT PRIMARY KEY,
+content TEXT,
+FULLTEXT INDEX content_index (content) COMMENT 'lexicon "terms"'
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO memos VALUES (1, 'Groonga is fast');
+ALTER TABLE memos DROP INDEX content_index;
+SELECT mroonga_command("object_exist terms.content_index");
+mroonga_command("object_exist terms.content_index")
+false
+SELECT mroonga_command("object_exist terms.#dropped#content_index");
+mroonga_command("object_exist terms.#dropped#content_index")
+false
+DROP TABLE memos;
+DROP TABLE terms;

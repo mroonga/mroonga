@@ -950,6 +950,7 @@ private:
 #endif
   void remove_related_files(const char* base_path);
   void remove_grn_obj_force(const char* name);
+  grn_obj* find_index_object(MRN_SHARE* target_share, uint key_index);
   int drop_index(MRN_SHARE* target_share, uint key_index);
   int drop_indexes_normal(const char* table_name, grn_obj* table);
   int drop_indexes_multiple(const char* table_name,
@@ -1907,9 +1908,13 @@ private:
 #endif
   bool storage_inplace_alter_table_add_index(TABLE* altered_table,
                                              Alter_inplace_info* ha_alter_info);
-  bool
-  storage_inplace_alter_table_drop_index(TABLE* altered_table,
-                                         Alter_inplace_info* ha_alter_info);
+  bool storage_inplace_alter_table_drop_index(
+    TABLE* altered_table,
+    Alter_inplace_info* ha_alter_info,
+    std::vector<grn_id>& dropped_indexes,
+    std::vector<RenamedObject>& renamed_objects);
+  bool storage_inplace_alter_table_remove_dropped_indexes(
+    const std::vector<grn_id>& dropped_indexes);
   bool
   storage_inplace_alter_table_add_column(TABLE* altered_table,
                                          Alter_inplace_info* ha_alter_info,

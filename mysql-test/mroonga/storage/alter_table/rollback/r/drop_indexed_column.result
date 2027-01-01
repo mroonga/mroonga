@@ -1,0 +1,42 @@
+DROP TABLE IF EXISTS items;
+CREATE TABLE items (
+id INT PRIMARY KEY,
+name VARCHAR(10),
+body TEXT,
+price INT,
+INDEX name_index (name),
+FULLTEXT INDEX body_index (body)
+) DEFAULT CHARSET=utf8mb4;
+INSERT INTO items VALUES (1, 'apple', 'Groonga', 100),
+(2, 'banana', 'Mroonga', 100);
+ALTER TABLE items
+DROP COLUMN name,
+DROP COLUMN body,
+ADD UNIQUE INDEX (price);
+ERROR 23000: Can't write, because of unique constraint, to table 'items'
+SELECT mroonga_command("object_exist items#name_index");
+mroonga_command("object_exist items#name_index")
+true
+SELECT mroonga_command("object_exist items#body_index");
+mroonga_command("object_exist items#body_index")
+true
+SELECT * FROM items WHERE name = 'banana';
+id	name	body	price
+2	banana	Mroonga	100
+SELECT * FROM items WHERE MATCH(body) AGAINST('+Groonga' IN BOOLEAN MODE);
+id	name	body	price
+1	apple	Groonga	100
+ALTER TABLE items
+DROP COLUMN name,
+DROP COLUMN body;
+SELECT mroonga_command("object_exist items#name_index");
+mroonga_command("object_exist items#name_index")
+false
+SELECT mroonga_command("object_exist items#body_index");
+mroonga_command("object_exist items#body_index")
+false
+SELECT * FROM items;
+id	price
+1	100
+2	100
+DROP TABLE items;
