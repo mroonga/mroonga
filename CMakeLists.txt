@@ -56,16 +56,9 @@ endif()
 
 include(TestBigEndian)
 test_big_endian(BIG_ENDIAN)
-if(BIG_ENDIAN)
-    set(MRN_BIG_ENDIAN_NOT_SUPPORTED_MESSAGE
-        "Mroonga doesn't support on big-endian"
-    )
-    if(MRN_BUNDLED)
-        message(STATUS ${MRN_BIG_ENDIAN_NOT_SUPPORTED_MESSAGE})
-        return()
-    else()
-        message(FATAL_ERROR ${MRN_BIG_ENDIAN_NOT_SUPPORTED_MESSAGE})
-    endif()
+if(BIG_ENDIAN AND MRN_BUNDLED)
+    message(STATUS "Mroonga doesn't support bundled build on big-endian")
+    return()
 endif()
 
 if(MSVC)
