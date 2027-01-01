@@ -35,7 +35,7 @@ WHERE MATCH(name) AGAINST('+user' IN BOOLEAN MODE) AND
 id IN (SELECT user_id
 FROM diaries
 WHERE MATCH(title) AGAINST('+name' IN BOOLEAN MODE))
-ORDER BY score DESC
+ORDER BY score DESC, id
 LIMIT 2;
 id	name	score
 2	user 2	1
