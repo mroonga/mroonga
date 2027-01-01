@@ -18307,6 +18307,14 @@ bool ha_mroonga::storage_inplace_alter_table_rename_column(
   grn_obj* table_obj;
   table_obj = mrn::grn::ctx_get(ctx, mapper.table_name());
 
+  struct RenamingColumn {
+    grn_obj* column;
+    std::string old_name;
+    std::string new_name;
+  };
+
+  std::vector<RenamingColumn> renaming_columns;
+
   Alter_info* alter_info = ha_alter_info->alter_info;
   uint n_fields = table->s->fields;
   for (uint i = 0; i < n_fields; i++) {
@@ -18336,33 +18344,77 @@ bool ha_mroonga::storage_inplace_alter_table_rename_column(
       continue;
     }
 
-    Field* old_field = field;
-    grn_obj* column_obj;
-    column_obj = mrn::grn::obj_column(ctx,
-                                      table_obj,
-                                      std::string_view(FIELD_NAME(old_field)));
-    if (column_obj) {
-      char name[GRN_TABLE_MAX_KEY_SIZE];
-      auto name_length =
-        grn_column_name(ctx, column_obj, name, GRN_TABLE_MAX_KEY_SIZE);
-      mrn::grn::column_rename(
-        ctx,
-        column_obj,
-        std::string_view(new_field_name, new_field_name_length));
-      if (ctx->rc) {
-        int error = ER_WRONG_COLUMN_NAME;
-        my_message(error, ctx->errbuf, MYF(0));
-        have_error = true;
-      } else {
-        renamed_objects.push_back(
-          {grn_obj_id(ctx, column_obj), std::string(name, name_length)});
-      }
-      grn_obj_unlink(ctx, column_obj);
+    // Groonga column names are encoded MySQL column names. See also
+    // storage_inplace_alter_table_add_column().
+    mrn::ColumnName old_column_name(FIELD_NAME(field));
+    mrn::ColumnName new_column_name(new_field_name, new_field_name_length);
+    auto column = mrn::grn::obj_column(ctx, table_obj, old_column_name.view());
+    if (!column) {
+      continue;
     }
+    renaming_columns.push_back({column,
+                                std::string(old_column_name.view()),
+                                std::string(new_column_name.view())});
+  }
 
-    if (have_error) {
+  // We rename columns in two steps. We rename all target columns to
+  // temporary names and then rename them to new names. We can't
+  // rename a column to the old name of another renamed column
+  // directly. For example, RENAME COLUMN b TO c, RENAME COLUMN a TO
+  // b. The temporary names never conflict with other column names
+  // because mrn::ColumnName never uses "#".
+  //
+  // We record each step to renamed_objects. The caller restores them
+  // in reverse order on error. So the caller restores them in two
+  // steps too.
+  auto temporary_name = [](const RenamingColumn& renaming_column) {
+    return std::string("#renaming#") + renaming_column.old_name;
+  };
+  for (const auto& renaming_column : renaming_columns) {
+    auto rc = mrn::grn::column_rename(ctx,
+                                      renaming_column.column,
+                                      temporary_name(renaming_column));
+    if (rc != GRN_SUCCESS) {
+      my_message(ER_WRONG_COLUMN_NAME, ctx->errbuf, MYF(0));
+      have_error = true;
       break;
     }
+    renamed_objects.push_back(
+      {grn_obj_id(ctx, renaming_column.column), renaming_column.old_name});
+  }
+  if (!have_error) {
+    for (const auto& renaming_column : renaming_columns) {
+      // grn_column_rename() returns an error but doesn't set ctx->rc
+      // nor an error message when the new name is already used. We
+      // check it explicitly to report a meaningful error message.
+      auto existing_column =
+        mrn::grn::obj_column(ctx, table_obj, renaming_column.new_name);
+      if (existing_column) {
+        grn_obj_unlink(ctx, existing_column);
+        char error_message[MRN_MESSAGE_BUFFER_SIZE];
+        snprintf(error_message,
+                 MRN_MESSAGE_BUFFER_SIZE,
+                 "mroonga: storage: column name is already used: <%s>",
+                 renaming_column.new_name.c_str());
+        my_message(ER_WRONG_COLUMN_NAME, error_message, MYF(0));
+        have_error = true;
+        break;
+      }
+      auto rc = mrn::grn::column_rename(ctx,
+                                        renaming_column.column,
+                                        renaming_column.new_name);
+      if (rc != GRN_SUCCESS) {
+        my_message(ER_WRONG_COLUMN_NAME, ctx->errbuf, MYF(0));
+        have_error = true;
+        break;
+      }
+      renamed_objects.push_back({grn_obj_id(ctx, renaming_column.column),
+                                 temporary_name(renaming_column)});
+    }
+  }
+
+  for (const auto& renaming_column : renaming_columns) {
+    grn_obj_unlink(ctx, renaming_column.column);
   }
   grn_obj_unlink(ctx, table_obj);
 
@@ -18459,15 +18511,8 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
                                                          renamed_objects);
   }
 
-  mrn_alter_flags add_column_related_flags =
-    MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::ADD_COLUMN, ADD_COLUMN);
-  if (!have_error &&
-      (ha_alter_info->handler_flags & add_column_related_flags)) {
-    have_error = storage_inplace_alter_table_add_column(altered_table,
-                                                        ha_alter_info,
-                                                        added_columns);
-  }
-
+  // We process RENAME COLUMN before ADD COLUMN because an added
+  // column may have the old name of a renamed column.
   mrn_alter_flags rename_column_related_flags =
     MRN_ALTER_INPLACE_INFO_ALTER_FLAG(COLUMN_NAME);
   if (!have_error &&
@@ -18475,6 +18520,15 @@ bool ha_mroonga::storage_inplace_alter_table(TABLE* altered_table,
     have_error = storage_inplace_alter_table_rename_column(altered_table,
                                                            ha_alter_info,
                                                            renamed_objects);
+  }
+
+  mrn_alter_flags add_column_related_flags =
+    MRN_ALTER_INPLACE_INFO_FLAG(Alter_inplace_info::ADD_COLUMN, ADD_COLUMN);
+  if (!have_error &&
+      (ha_alter_info->handler_flags & add_column_related_flags)) {
+    have_error = storage_inplace_alter_table_add_column(altered_table,
+                                                        ha_alter_info,
+                                                        added_columns);
   }
 
   mrn_alter_flags add_index_related_flags =
