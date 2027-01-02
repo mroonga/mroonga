@@ -1,0 +1,43 @@
+# Copyright (C) 2027  Sutou Kouhei <kou@clear-code.com>
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# This library is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with this library; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
+
+
+--source ../../../../include/mroonga/have_mroonga.inc
+
+--disable_warnings
+DROP TABLE IF EXISTS running_records;
+--enable_warnings
+
+CREATE TABLE running_records (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  diff TIME(6),
+  KEY (diff)
+) DEFAULT CHARSET UTF8MB4;
+
+INSERT INTO running_records (diff) VALUES ("-838:59:58.123456");
+INSERT INTO running_records (diff) VALUES ("-01:00:00.5");
+INSERT INTO running_records (diff) VALUES ("-00:00:01.25");
+INSERT INTO running_records (diff) VALUES ("-00:00:00.000001");
+INSERT INTO running_records (diff) VALUES ("00:00:00.5");
+
+SELECT * FROM running_records;
+
+SELECT * FROM running_records
+         WHERE diff BETWEEN "-01:00:00.5" AND "-00:00:00.000001" ORDER BY diff;
+
+DROP TABLE running_records;
+
+--source ../../../../include/mroonga/have_mroonga_deinit.inc

@@ -1,0 +1,25 @@
+DROP TABLE IF EXISTS running_records;
+CREATE TABLE running_records (
+id INT PRIMARY KEY AUTO_INCREMENT,
+diff TIME(6),
+KEY (diff)
+) DEFAULT CHARSET UTF8MB4;
+INSERT INTO running_records (diff) VALUES ("-838:59:58.123456");
+INSERT INTO running_records (diff) VALUES ("-01:00:00.5");
+INSERT INTO running_records (diff) VALUES ("-00:00:01.25");
+INSERT INTO running_records (diff) VALUES ("-00:00:00.000001");
+INSERT INTO running_records (diff) VALUES ("00:00:00.5");
+SELECT * FROM running_records;
+id	diff
+1	-838:59:58.123456
+2	-01:00:00.500000
+3	-00:00:01.250000
+4	-00:00:00.000001
+5	00:00:00.500000
+SELECT * FROM running_records
+WHERE diff BETWEEN "-01:00:00.5" AND "-00:00:00.000001" ORDER BY diff;
+id	diff
+2	-01:00:00.500000
+3	-00:00:01.250000
+4	-00:00:00.000001
+DROP TABLE running_records;
