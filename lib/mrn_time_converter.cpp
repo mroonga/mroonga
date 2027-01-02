@@ -238,9 +238,12 @@ namespace mrn {
       break;
     case MYSQL_TIMESTAMP_TIME:
       DBUG_PRINT("info", ("mroonga: MYSQL_TIMESTAMP_TIME"));
-      if (sec < 0) {
+      // GRN_TIME_UNPACK() truncates toward zero. So both of sec and
+      // usec are negative for negative time. We need to unpack the
+      // absolute value to keep the fraction part.
+      if (grn_time < 0) {
         mysql_time->neg = true;
-        sec = -sec;
+        GRN_TIME_UNPACK(-grn_time, sec, usec);
       }
       mysql_time->hour = static_cast<unsigned int>(sec / 60 / 60);
       mysql_time->minute = sec / 60 % 60;
